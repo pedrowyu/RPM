@@ -146,11 +146,10 @@ fun WebLoginScreen(onBack: () -> Unit, onTokenFallback: () -> Unit, onToken: (St
             Text("discord.com · conexão segura", style = MaterialTheme.typography.labelMedium, color = RpmColors.Muted)
         }
 
+        // Sem .clip() aqui: recortar uma WebView no Compose faz ela renderizar preta.
         Box(
             Modifier
                 .fillMaxSize()
-                .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
-                .clip(RoundedCornerShape(22.dp))
                 .background(RpmColors.Surface),
         ) {
             AndroidView(
@@ -162,8 +161,6 @@ fun WebLoginScreen(onBack: () -> Unit, onTokenFallback: () -> Unit, onToken: (St
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.databaseEnabled = true
-                        settings.loadWithOverviewMode = true
-                        settings.useWideViewPort = true
                         settings.mediaPlaybackRequiresUserGesture = false
                         settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
                         settings.userAgentString = MOBILE_UA
