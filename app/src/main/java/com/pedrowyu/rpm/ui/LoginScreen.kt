@@ -135,6 +135,11 @@ fun WebLoginScreen(onBack: () -> Unit, onTokenFallback: () -> Unit, onToken: (St
                     onToken(token)
                 }
             }
+            // Espia o conteudo real da pagina para o diag (so enquanto nao logou).
+            if (!captured) view.evaluateJavascript(PROBE_JS) { raw ->
+                val r = runCatching { JSONArray("[$raw]").getString(0) }.getOrNull()
+                if (!r.isNullOrBlank() && r != "null") diag = r
+            }
         }
     }
 
@@ -335,6 +340,19 @@ private const val GRAB_TOKEN_JS = """
     f.remove();
     return t;
   } catch (e) { return null; }
+})()
+"""
+
+// Relata o que existe no HTML: tamanho do texto, filhos do app-mount e um trecho do texto.
+private const val PROBE_JS = """
+(function(){
+  try {
+    var b = document.body;
+    var txt = b ? b.innerText.replace(/\s+/g,' ').trim() : '';
+    var m = document.querySelector('#app-mount');
+    var kids = m ? m.children.length : -1;
+    return 'len='+txt.length+' mount='+kids+' | '+txt.slice(0,70);
+  } catch (e) { return 'probe erro: '+e; }
 })()
 """
 
