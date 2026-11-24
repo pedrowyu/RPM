@@ -10,9 +10,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -75,7 +74,8 @@ private fun RpmApp(store: TokenStore) {
         screen = Screen.Welcome
     }
 
-    Box(Modifier.fillMaxSize().background(RpmColors.Bg)) {
+    // Surface define a cor padrão do texto (branco) para todas as telas.
+    Surface(Modifier.fillMaxSize(), color = RpmColors.Bg, contentColor = RpmColors.Text) {
         AnimatedContent(
             targetState = screen,
             transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(200)) },
