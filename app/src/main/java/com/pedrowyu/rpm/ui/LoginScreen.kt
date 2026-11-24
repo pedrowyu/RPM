@@ -162,6 +162,9 @@ fun WebLoginScreen(onBack: () -> Unit, onTokenFallback: () -> Unit, onToken: (St
                 factory = { ctx ->
                     WebView(ctx).apply {
                         WebView.setWebContentsDebuggingEnabled(true)
+                        // A pagina carrega mas nao pinta pela GPU nesta WebView;
+                        // forcar renderizacao por software resolve a tela preta.
+                        setLayerType(android.view.View.LAYER_TYPE_SOFTWARE, null)
                         setBackgroundColor(RpmColors.Surface.toArgb())
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
