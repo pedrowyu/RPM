@@ -18,7 +18,9 @@ jobs:
           gradle-version: "8.9"
       - name: Compilar
         run: gradle assembleDebug --stacktrace
+      - name: Renomear APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk RPM.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: RPM-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: RPM
+          path: RPM.apk
