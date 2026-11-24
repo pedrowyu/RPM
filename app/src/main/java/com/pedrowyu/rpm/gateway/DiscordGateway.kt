@@ -23,7 +23,7 @@ import kotlin.random.Random
 class DiscordGateway(
     private val token: String,
     private val scope: CoroutineScope,
-    private val onStatus: (String) -> Unit,
+    private val onStatus: (text: String, online: Boolean) -> Unit,
     private val onFatal: (String) -> Unit,
 ) {
     private val client = OkHttpClient.Builder()
@@ -69,7 +69,7 @@ class DiscordGateway(
         ready = false
         val gen = ++generation
         val base = resumeUrl.takeIf { resume } ?: DEFAULT_URL
-        onStatus(if (resume) "Reconectando…" else "Conectando…")
+        onStatus(if (resume) "Reconectando…" else "Conectando…", false)
 
         val request = Request.Builder().url("$base/?v=10&encoding=json").build()
         socket = client.newWebSocket(request, object : WebSocketListener() {
@@ -121,7 +121,7 @@ class DiscordGateway(
     private fun onReady(text: String) {
         ready = true
         attempts = 0
-        onStatus(text)
+        onStatus(text, true)
         send(3, presence)
     }
 
@@ -156,7 +156,7 @@ class DiscordGateway(
 
         attempts++
         val backoff = min(60_000L, 1_000L shl min(attempts, 6))
-        onStatus("Sem conexão. Tentando de novo em ${backoff / 1000}s…")
+        onStatus("Sem conexão. Tentando de novo em ${backoff / 1000}s…", false)
         reconnect(resume = sessionId != null, delayMs = backoff)
     }
 
