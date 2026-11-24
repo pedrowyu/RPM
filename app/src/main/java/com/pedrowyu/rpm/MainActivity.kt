@@ -22,6 +22,7 @@ import com.pedrowyu.rpm.data.DiscordUser
 import com.pedrowyu.rpm.data.TokenStore
 import com.pedrowyu.rpm.service.PresenceService
 import com.pedrowyu.rpm.ui.HomeScreen
+import com.pedrowyu.rpm.ui.NativeLoginScreen
 import com.pedrowyu.rpm.ui.TokenLoginScreen
 import com.pedrowyu.rpm.ui.WebLoginScreen
 import com.pedrowyu.rpm.ui.WelcomeScreen
@@ -38,7 +39,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen { Welcome, WebLogin, TokenLogin, Home }
+private enum class Screen { Welcome, Login, WebLogin, TokenLogin, Home }
 
 @Composable
 private fun RpmApp(store: TokenStore) {
@@ -70,7 +71,7 @@ private fun RpmApp(store: TokenStore) {
         }
     }
 
-    BackHandler(enabled = screen == Screen.WebLogin || screen == Screen.TokenLogin) {
+    BackHandler(enabled = screen != Screen.Welcome && screen != Screen.Home) {
         screen = Screen.Welcome
     }
 
@@ -82,11 +83,17 @@ private fun RpmApp(store: TokenStore) {
         ) { s ->
             when (s) {
                 Screen.Welcome -> WelcomeScreen(
-                    onDiscordLogin = { screen = Screen.WebLogin },
+                    onDiscordLogin = { screen = Screen.Login },
                     onTokenLogin = { screen = Screen.TokenLogin },
                 )
-                Screen.WebLogin -> WebLoginScreen(
+                Screen.Login -> NativeLoginScreen(
                     onBack = { screen = Screen.Welcome },
+                    onWebFallback = { screen = Screen.WebLogin },
+                    onTokenFallback = { screen = Screen.TokenLogin },
+                    onToken = onToken,
+                )
+                Screen.WebLogin -> WebLoginScreen(
+                    onBack = { screen = Screen.Login },
                     onTokenFallback = { screen = Screen.TokenLogin },
                     onToken = onToken,
                 )
