@@ -110,6 +110,7 @@ fun WebLoginScreen(onBack: () -> Unit, onTokenFallback: () -> Unit, onToken: (St
     var failed by remember { mutableStateOf(false) }
     var captured by remember { mutableStateOf(false) }
     var stuck by remember { mutableStateOf(false) }
+    var diag by remember { mutableStateOf("iniciando…") }
     var webView by remember { mutableStateOf<WebView?>(null) }
 
     // Se em 12 s a página ainda não carregou direito, oferece a entrada por token.
@@ -156,7 +157,7 @@ fun WebLoginScreen(onBack: () -> Unit, onTokenFallback: () -> Unit, onToken: (St
                 modifier = Modifier.fillMaxSize(),
                 factory = { ctx ->
                     WebView(ctx).apply {
-                        setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
+                        WebView.setWebContentsDebuggingEnabled(true)
                         setBackgroundColor(RpmColors.Surface.toArgb())
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
@@ -173,15 +174,54 @@ fun WebLoginScreen(onBack: () -> Unit, onTokenFallback: () -> Unit, onToken: (St
                             override fun onProgressChanged(view: WebView, newProgress: Int) {
                                 progress = newProgress
                             }
+
+                            override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
+                                if (m.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR) {
+                                    diag = "JS: ${m.message().take(90)}"
+                                }
+                                return true
+                            }
                         }
                         webViewClient = object : WebViewClient() {
                             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                                 val scheme = request.url.scheme
-                                return scheme != "http" && scheme != "https"
+                                if (scheme != "http" && scheme != "https") {
+                                    diag = "link externo bloqueado: $scheme"
+                                    return true
+                                }
+                                return false
+                            }
+
+                            override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                                diag = "carregando: ${url?.take(60)}"
+                            }
+
+                            override fun onPageFinished(view: WebView, url: String?) {
+                                diag = "carregou: ${url?.take(60)}"
                             }
 
                             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                                if (request.isForMainFrame) failed = true
+                                if (request.isForMainFrame) {
+                                    diag = "erro ${error.errorCode}: ${error.description}"
+                                    failed = true
+                                }
+                            }
+
+                            override fun onReceivedHttpError(
+                                view: WebView,
+                                request: WebResourceRequest,
+                                response: android.webkit.WebResourceResponse,
+                            ) {
+                                if (request.isForMainFrame) diag = "HTTP ${response.statusCode} em ${request.url.path}"
+                            }
+
+                            override fun onReceivedSslError(
+                                view: WebView,
+                                handler: android.webkit.SslErrorHandler,
+                                error: android.net.http.SslError,
+                            ) {
+                                diag = "SSL erro ${error.primaryError}"
+                                handler.cancel()
                             }
                         }
                         loadUrl("https://discord.com/login")
@@ -200,17 +240,26 @@ fun WebLoginScreen(onBack: () -> Unit, onTokenFallback: () -> Unit, onToken: (St
                 )
             }
 
-            if (stuck && !failed && !captured) {
-                Column(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text("Demorando para carregar?", color = RpmColors.Muted, style = MaterialTheme.typography.bodySmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        GhostButton("Recarregar", { stuck = false; webView?.reload() }, Modifier.weight(1f), icon = Icons.Rounded.Refresh)
-                        GradientButton("Entrar por token", onTokenFallback, Modifier.weight(1f))
-                    }
+            Column(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                // Faixa de diagnóstico: manda um print disto se a tela ficar escura.
+                Text(
+                    "diag · ${progress}% · $diag",
+                    color = RpmColors.Muted,
+                    style = MaterialTheme.typography.labelSmall,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(RpmColors.Bg.copy(alpha = 0.6f))
+                        .padding(8.dp),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    GhostButton("Recarregar", { webView?.reload() }, Modifier.weight(1f), icon = Icons.Rounded.Refresh)
+                    GradientButton("Entrar por token", onTokenFallback, Modifier.weight(1f))
                 }
             }
 
@@ -218,8 +267,9 @@ fun WebLoginScreen(onBack: () -> Unit, onTokenFallback: () -> Unit, onToken: (St
                 Overlay {
                     Icon(Icons.Rounded.Warning, null, tint = RpmColors.Idle, modifier = Modifier.size(40.dp))
                     Text("Não foi possível abrir o Discord", fontWeight = FontWeight.Bold)
-                    Text("Confira sua internet e tente de novo.", color = RpmColors.Muted, textAlign = TextAlign.Center)
+                    Text(diag, color = RpmColors.Muted, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall)
                     GradientButton("Tentar de novo", { failed = false; webView?.reload() }, icon = Icons.Rounded.Refresh)
+                    GhostButton("Entrar por token", onTokenFallback)
                 }
             }
 
