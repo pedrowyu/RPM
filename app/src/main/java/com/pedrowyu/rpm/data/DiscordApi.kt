@@ -1,9 +1,12 @@
 package com.pedrowyu.rpm.data
 
+import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 
 data class DiscordUser(
@@ -23,10 +26,90 @@ data class DiscordUser(
         }
 }
 
+/** Resultado de uma tentativa de login por e-mail e senha. */
+sealed interface LoginResult {
+    data class Success(val token: String) : LoginResult
+    data class NeedsMfa(val ticket: String) : LoginResult   // código de 2 etapas
+    object NeedsCaptcha : LoginResult                        // cai para navegador/token
+    data class InvalidCredentials(val message: String) : LoginResult
+    data class Error(val message: String) : LoginResult
+}
+
 object DiscordApi {
     class InvalidToken : Exception("Token inválido")
 
     private val client = OkHttpClient()
+    private val JSON = "application/json".toMediaType()
+
+    private const val UA =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+    // X-Super-Properties: o Discord espera isto no login do site. Imita um Chrome no Windows.
+    private val superProperties: String by lazy {
+        val json = JSONObject()
+            .put("os", "Windows")
+            .put("browser", "Chrome")
+            .put("device", "")
+            .put("system_locale", "pt-BR")
+            .put("browser_user_agent", UA)
+            .put("browser_version", "131.0.0.0")
+            .put("os_version", "10")
+            .put("referrer", "")
+            .put("referring_domain", "")
+            .put("release_channel", "stable")
+            .put("client_build_number", 333829)
+            .put("client_event_source", JSONObject.NULL)
+        Base64.encodeToString(json.toString().toByteArray(), Base64.NO_WRAP)
+    }
+
+    private fun authRequest(path: String, body: JSONObject): Request =
+        Request.Builder()
+            .url("https://discord.com/api/v9/auth/$path")
+            .header("User-Agent", UA)
+            .header("X-Super-Properties", superProperties)
+            .header("X-Discord-Locale", "pt-BR")
+            .header("Origin", "https://discord.com")
+            .header("Referer", "https://discord.com/login")
+            .post(body.toString().toRequestBody(JSON))
+            .build()
+
+    /** Login por e-mail/telefone e senha. */
+    suspend fun login(login: String, password: String): LoginResult = withContext(Dispatchers.IO) {
+        val body = JSONObject()
+            .put("login", login)
+            .put("password", password)
+            .put("undelete", false)
+            .put("login_source", JSONObject.NULL)
+            .put("gift_code_sha256", JSONObject.NULL)
+        runCatching {
+            client.newCall(authRequest("login", body)).execute().use { parseLogin(it.code, it.body?.string().orEmpty()) }
+        }.getOrElse { LoginResult.Error("Sem conexão. Confira sua internet.") }
+    }
+
+    /** Segundo passo quando a conta tem verificação em duas etapas (app autenticador). */
+    suspend fun loginMfa(ticket: String, code: String): LoginResult = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("ticket", ticket).put("code", code.trim())
+        runCatching {
+            client.newCall(authRequest("mfa/totp", body)).execute().use { parseLogin(it.code, it.body?.string().orEmpty()) }
+        }.getOrElse { LoginResult.Error("Sem conexão. Confira sua internet.") }
+    }
+
+    private fun parseLogin(code: Int, raw: String): LoginResult {
+        val json = runCatching { JSONObject(raw) }.getOrNull()
+            ?: return LoginResult.Error("Resposta inesperada do Discord (HTTP $code).")
+
+        json.str("token")?.let { return LoginResult.Success(it) }
+        if (json.optBoolean("mfa", false)) {
+            json.str("ticket")?.let { return LoginResult.NeedsMfa(it) }
+        }
+        if (!json.isNull("captcha_key")) return LoginResult.NeedsCaptcha
+
+        val message = when {
+            json.optJSONObject("errors") != null -> "E-mail/senha incorretos ou código inválido."
+            else -> json.str("message") ?: "Não foi possível entrar (HTTP $code)."
+        }
+        return if (code == 400 || code == 401) LoginResult.InvalidCredentials(message) else LoginResult.Error(message)
+    }
 
     /** Busca o perfil da conta logada (nome e avatar para a tela inicial). */
     suspend fun me(token: String): DiscordUser = withContext(Dispatchers.IO) {
