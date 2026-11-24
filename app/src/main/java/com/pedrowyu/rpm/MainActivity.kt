@@ -85,7 +85,11 @@ private fun RpmApp(store: TokenStore) {
                     onDiscordLogin = { screen = Screen.WebLogin },
                     onTokenLogin = { screen = Screen.TokenLogin },
                 )
-                Screen.WebLogin -> WebLoginScreen(onBack = { screen = Screen.Welcome }, onToken = onToken)
+                Screen.WebLogin -> WebLoginScreen(
+                    onBack = { screen = Screen.Welcome },
+                    onTokenFallback = { screen = Screen.TokenLogin },
+                    onToken = onToken,
+                )
                 Screen.TokenLogin -> TokenLoginScreen(onBack = { screen = Screen.Welcome }, onToken = onToken)
                 Screen.Home -> HomeScreen(user = user, onLogout = logout)
             }
