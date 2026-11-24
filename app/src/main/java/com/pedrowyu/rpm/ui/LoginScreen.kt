@@ -98,16 +98,28 @@ private fun Feature(icon: ImageVector, title: String, subtitle: String) {
  * - Cookies de terceiros liberados para o captcha (hCaptcha) funcionar.
  * - O token é procurado a cada 1,5 s em qualquer página, sem depender da URL /channels.
  */
-private const val DESKTOP_UA =
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+// UA de Chrome de celular SEM o "; wv": com o "wv" o Discord trata como WebView e
+// entrega a página em branco. Assim ele serve o site mobile normal, mais leve e que renderiza.
+private const val MOBILE_UA =
+    "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun WebLoginScreen(onBack: () -> Unit, onToken: (String) -> Unit) {
+fun WebLoginScreen(onBack: () -> Unit, onTokenFallback: () -> Unit, onToken: (String) -> Unit) {
     var progress by remember { mutableIntStateOf(0) }
     var failed by remember { mutableStateOf(false) }
     var captured by remember { mutableStateOf(false) }
+    var stuck by remember { mutableStateOf(false) }
     var webView by remember { mutableStateOf<WebView?>(null) }
+
+    // Se em 12 s a página ainda não carregou direito, oferece a entrada por token.
+    LaunchedEffect(progress) {
+        if (progress < 100) {
+            stuck = false
+            delay(12_000)
+            if (progress < 100) stuck = true
+        }
+    }
 
     LaunchedEffect(webView) {
         val view = webView ?: return@LaunchedEffect
@@ -144,10 +156,16 @@ fun WebLoginScreen(onBack: () -> Unit, onToken: (String) -> Unit) {
                 modifier = Modifier.fillMaxSize(),
                 factory = { ctx ->
                     WebView(ctx).apply {
+                        setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
                         setBackgroundColor(RpmColors.Surface.toArgb())
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
-                        settings.userAgentString = DESKTOP_UA
+                        settings.databaseEnabled = true
+                        settings.loadWithOverviewMode = true
+                        settings.useWideViewPort = true
+                        settings.mediaPlaybackRequiresUserGesture = false
+                        settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                        settings.userAgentString = MOBILE_UA
                         CookieManager.getInstance().setAcceptCookie(true)
                         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 
@@ -180,6 +198,20 @@ fun WebLoginScreen(onBack: () -> Unit, onToken: (String) -> Unit) {
                     color = RpmColors.Violet,
                     trackColor = Color.Transparent,
                 )
+            }
+
+            if (stuck && !failed && !captured) {
+                Column(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text("Demorando para carregar?", color = RpmColors.Muted, style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GhostButton("Recarregar", { stuck = false; webView?.reload() }, Modifier.weight(1f), icon = Icons.Rounded.Refresh)
+                        GradientButton("Entrar por token", onTokenFallback, Modifier.weight(1f))
+                    }
+                }
             }
 
             if (failed) {
