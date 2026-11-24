@@ -14,6 +14,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.pedrowyu.rpm.MainActivity
+import com.pedrowyu.rpm.R
 import com.pedrowyu.rpm.data.TokenStore
 import com.pedrowyu.rpm.gateway.DiscordGateway
 import com.pedrowyu.rpm.gateway.RpcActivity
@@ -30,6 +31,10 @@ class PresenceService : Service() {
     companion object {
         private val _status = MutableStateFlow("Desligado")
         val status: StateFlow<String> = _status
+        private val _running = MutableStateFlow(false)
+        val running: StateFlow<Boolean> = _running
+        private val _online = MutableStateFlow(false)
+        val online: StateFlow<Boolean> = _online
 
         private const val CHANNEL = "presence"
         private const val NOTIF_ID = 1
@@ -66,10 +71,15 @@ class PresenceService : Service() {
             return START_NOT_STICKY
         }
 
+        _running.value = true
         val gw = gateway ?: DiscordGateway(
             token = token,
             scope = scope,
-            onStatus = { _status.value = it; updateNotification(it) },
+            onStatus = { text, online ->
+                _status.value = text
+                _online.value = online
+                updateNotification(text)
+            },
             onFatal = { fatal = true; _status.value = it; stopSelf() },
         ).also { gateway = it; it.connect() }
 
@@ -80,6 +90,8 @@ class PresenceService : Service() {
     override fun onDestroy() {
         gateway?.close()
         scope.cancel()
+        _running.value = false
+        _online.value = false
         if (!fatal) _status.value = "Desligado"
         super.onDestroy()
     }
@@ -102,8 +114,9 @@ class PresenceService : Service() {
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
         )
         return NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(android.R.drawable.stat_notify_sync)
+            .setSmallIcon(R.drawable.ic_stat_rpm)
             .setContentTitle("RPM ativo")
+            .setColor(0xFF8B5CF6.toInt())
             .setContentText(text)
             .setOngoing(true)
             .setContentIntent(open)
