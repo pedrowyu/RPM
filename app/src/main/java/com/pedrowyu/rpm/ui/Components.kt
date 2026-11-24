@@ -46,17 +46,11 @@ fun Modifier.glowBackground(): Modifier = drawBehind {
 
 @Composable
 fun BrandLogo(size: Dp, modifier: Modifier = Modifier) {
-    Box(
-        modifier.size(size).clip(RoundedCornerShape(size * 0.3f)).background(RpmColors.Brand),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier.size(size * 0.62f).border(size * 0.045f, Color.White, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(size * 0.42f))
-        }
-    }
+    androidx.compose.foundation.Image(
+        painter = androidx.compose.ui.res.painterResource(com.pedrowyu.rpm.R.drawable.logo),
+        contentDescription = "RPM",
+        modifier = modifier.size(size).clip(RoundedCornerShape(size * 0.24f)),
+    )
 }
 
 @Composable
