@@ -53,7 +53,7 @@ fun CustomRpcScreen(user: DiscordUser?, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val token = remember { TokenStore(context).get() }
-    val appId = remember { Prefs(context).effectiveAppId }
+    val prefs = remember { Prefs(context) }
 
     val running by PresenceService.running.collectAsState()
     val status by PresenceService.status.collectAsState()
@@ -73,6 +73,7 @@ fun CustomRpcScreen(user: DiscordUser?, onBack: () -> Unit) {
         img.loading = true; img.error = null
         scope.launch {
             try {
+                val appId = DiscordApi.ensureAppId(token, prefs.appId).also { prefs.appId = it }
                 val url = when {
                     uri != null -> {
                         val bytes = context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
@@ -103,7 +104,7 @@ fun CustomRpcScreen(user: DiscordUser?, onBack: () -> Unit) {
             largeImage = large.mp,
             largeText = name.ifBlank { null },
             smallImage = small.mp,
-            applicationId = if (large.mp != null || small.mp != null) appId.ifBlank { null } else null,
+            applicationId = if (large.mp != null || small.mp != null) prefs.appId.ifBlank { null } else null,
         ),
     )
 

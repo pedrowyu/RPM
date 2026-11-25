@@ -182,7 +182,7 @@ private fun SettingsScreen(user: DiscordUser?, onLogout: () -> Unit, onBack: () 
 
             SectionCard("Imagens (avançado)") {
                 Text(
-                        "Opcional: o RPM já vem com um ID embutido. Se as imagens não aparecerem, crie um app em discord.com/developers e cole o Application ID aqui.",
+                        "O RPM cria sozinho um aplicativo na sua conta do Discord para hospedar as imagens. Só mexa aqui se quiser usar um ID específico.",
                     style = MaterialTheme.typography.bodySmall,
                     color = RpmColors.Muted,
                 )
@@ -196,7 +196,7 @@ private fun SettingsScreen(user: DiscordUser?, onLogout: () -> Unit, onBack: () 
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text("RPM · Rich Presence Mobile", fontWeight = FontWeight.SemiBold)
-                        Text("Versão 0.5.0", style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
+                        Text("Versão 0.6.0", style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
                     }
                 }
             }

@@ -33,12 +33,19 @@ fun AutoScreen(onBack: () -> Unit) {
     val status by PresenceService.status.collectAsState()
 
     // Reavalia a permissão ao voltar das Configurações do Android.
+    var showPicker by remember { mutableStateOf(false) }
     var hasPerm by remember { mutableStateOf(AppDetector.hasPermission(context)) }
+    val selectedCount = remember(showPicker) { com.pedrowyu.rpm.data.Prefs(context).selectedApps.size }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
         val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) hasPerm = AppDetector.hasPermission(context) }
         lifecycle.addObserver(obs)
         onDispose { lifecycle.removeObserver(obs) }
+    }
+
+    if (showPicker) {
+        AppPickerScreen { showPicker = false }
+        return
     }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -79,6 +86,15 @@ fun AutoScreen(onBack: () -> Unit) {
                     } else {
                         GhostButton("Desligar", { PresenceService.stop(context) }, Modifier.fillMaxWidth(), icon = Icons.Rounded.Close)
                     }
+                }
+
+                SectionCard("Quais apps") {
+                    Text(
+                        if (selectedCount == 0) "Agora: qualquer app que você abrir."
+                        else "Agora: $selectedCount app(s) escolhidos.",
+                        style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted,
+                    )
+                    GhostButton("Escolher apps do aparelho", { showPicker = true }, Modifier.fillMaxWidth())
                 }
             }
 
