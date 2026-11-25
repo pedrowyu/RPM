@@ -15,13 +15,18 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.pedrowyu.rpm.MainActivity
 import com.pedrowyu.rpm.R
+import com.pedrowyu.rpm.data.AppDetector
 import com.pedrowyu.rpm.data.TokenStore
 import com.pedrowyu.rpm.gateway.DiscordGateway
 import com.pedrowyu.rpm.gateway.RpcActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -35,17 +40,32 @@ class PresenceService : Service() {
         val running: StateFlow<Boolean> = _running
         private val _online = MutableStateFlow(false)
         val online: StateFlow<Boolean> = _online
+        private val _auto = MutableStateFlow(false)
+        val auto: StateFlow<Boolean> = _auto
+        private val _detected = MutableStateFlow<String?>(null)
+        val detected: StateFlow<String?> = _detected
 
         private const val CHANNEL = "presence"
         private const val NOTIF_ID = 1
 
         fun start(context: Context, a: RpcActivity) {
             val intent = Intent(context, PresenceService::class.java)
+                .putExtra("auto", false)
                 .putExtra("name", a.name)
                 .putExtra("type", a.type)
                 .putExtra("details", a.details)
                 .putExtra("state", a.state)
                 .putExtra("start", a.startTimestamp ?: -1L)
+                .putExtra("largeImage", a.largeImage)
+                .putExtra("largeText", a.largeText)
+                .putExtra("smallImage", a.smallImage)
+                .putExtra("smallText", a.smallText)
+                .putExtra("appId", a.applicationId)
+            ContextCompat.startForegroundService(context, intent)
+        }
+
+        fun startAuto(context: Context) {
+            val intent = Intent(context, PresenceService::class.java).putExtra("auto", true)
             ContextCompat.startForegroundService(context, intent)
         }
 
@@ -56,6 +76,7 @@ class PresenceService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var gateway: DiscordGateway? = null
+    private var autoJob: Job? = null
     private var fatal = false
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -83,15 +104,48 @@ class PresenceService : Service() {
             onFatal = { fatal = true; _status.value = it; stopSelf() },
         ).also { gateway = it; it.connect() }
 
-        intent?.toActivity()?.let { gw.setPresence(it) }
+        val isAuto = intent?.getBooleanExtra("auto", false) ?: false
+        _auto.value = isAuto
+        autoJob?.cancel()
+        if (isAuto) {
+            startAutoLoop(gw)
+        } else {
+            _detected.value = null
+            intent?.toActivity()?.let { gw.setPresence(it) }
+        }
         return START_REDELIVER_INTENT
     }
 
+    /** Loop que troca a presença conforme o app aberto. */
+    private fun startAutoLoop(gw: DiscordGateway) {
+        val detector = AppDetector(this)
+        autoJob = scope.launch {
+            var last: String? = null
+            while (isActive) {
+                val fg = runCatching { detector.current() }.getOrNull()
+                val label = fg?.label
+                if (label != last) {
+                    last = label
+                    _detected.value = label
+                    if (label != null) {
+                        gw.setPresence(RpcActivity(name = label, type = 0, startTimestamp = System.currentTimeMillis()))
+                    } else {
+                        gw.setPresence(null)
+                    }
+                }
+                delay(5_000)
+            }
+        }
+    }
+
     override fun onDestroy() {
+        autoJob?.cancel()
         gateway?.close()
         scope.cancel()
         _running.value = false
         _online.value = false
+        _auto.value = false
+        _detected.value = null
         if (!fatal) _status.value = "Desligado"
         super.onDestroy()
     }
@@ -116,7 +170,7 @@ class PresenceService : Service() {
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_rpm)
             .setContentTitle("RPM ativo")
-            .setColor(0xFF8B5CF6.toInt())
+            .setColor(0xFFECC241.toInt())
             .setContentText(text)
             .setOngoing(true)
             .setContentIntent(open)
@@ -131,6 +185,11 @@ class PresenceService : Service() {
             details = getStringExtra("details"),
             state = getStringExtra("state"),
             startTimestamp = getLongExtra("start", -1L).takeIf { it > 0 },
+            largeImage = getStringExtra("largeImage"),
+            largeText = getStringExtra("largeText"),
+            smallImage = getStringExtra("smallImage"),
+            smallText = getStringExtra("smallText"),
+            applicationId = getStringExtra("appId"),
         )
     }
 }

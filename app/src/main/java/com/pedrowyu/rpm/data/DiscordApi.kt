@@ -130,6 +130,45 @@ object DiscordApi {
         }
     }
 
+    /** Envia uma imagem anônima para o catbox.moe e devolve a URL direta. */
+    suspend fun uploadImage(bytes: ByteArray, fileName: String): String = withContext(Dispatchers.IO) {
+        val body = okhttp3.MultipartBody.Builder().setType(okhttp3.MultipartBody.FORM)
+            .addFormDataPart("reqtype", "fileupload")
+            .addFormDataPart(
+                "fileToUpload", fileName,
+                bytes.toRequestBody("application/octet-stream".toMediaType()),
+            )
+            .build()
+        val request = Request.Builder().url("https://catbox.moe/user/api.php").post(body).build()
+        client.newCall(request).execute().use { r ->
+            val url = r.body?.string()?.trim().orEmpty()
+            check(r.isSuccessful && url.startsWith("http")) { "Falha ao enviar a imagem" }
+            url
+        }
+    }
+
+    /**
+     * Passa uma URL pública pelo proxy do Discord e devolve o "mp:external/..."
+     * que pode virar large_image/small_image. Precisa de um application_id válido.
+     */
+    suspend fun externalAsset(token: String, appId: String, url: String): String = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("urls", org.json.JSONArray().put(url))
+        val request = Request.Builder()
+            .url("https://discord.com/api/v9/applications/$appId/external-assets")
+            .header("Authorization", token)
+            .post(body.toString().toRequestBody(JSON))
+            .build()
+        client.newCall(request).execute().use { r ->
+            val raw = r.body?.string().orEmpty()
+            require(r.isSuccessful) {
+                if (r.code == 404) "ID do aplicativo inválido" else "Discord recusou a imagem (HTTP ${r.code})"
+            }
+            val arr = org.json.JSONArray(raw)
+            val path = arr.getJSONObject(0).getString("external_asset_path")
+            "mp:$path"
+        }
+    }
+
     private fun JSONObject.str(key: String): String? =
         if (isNull(key)) null else optString(key).ifBlank { null }
 }
