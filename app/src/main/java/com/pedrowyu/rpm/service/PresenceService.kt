@@ -249,7 +249,7 @@ class PresenceService : Service() {
 
                         // YouTube: acha o vídeo e usa a thumbnail pública, quadrada.
                         if (!listening && YouTubeThumb.ehYouTube(m.pkg)) {
-                            val r = YouTubeThumb.achar(m.title, m.artist, m.mediaId, prefs.youtubeApiKey)
+                            val r = YouTubeThumb.achar(m.title, m.artist, m.mediaId, prefs.youtubeApiKey, m.mediaUri)
                             passos += r.diag
                             r.id?.let { id ->
                                 ytId = id
@@ -286,10 +286,13 @@ class PresenceService : Service() {
 
                 // Reenvia quando muda a faixa, o play/pause, a opção de nome, a capa
                 // ou quando a pessoa pula para outro ponto (barra fora de sincronia).
-                val mode = (if (listening) prefs.musicNameMode else -1) * 10 + (if (prefs.officialAppIcon) 1 else 0)
+                // Opção de nome (App/Artista/Música) separada do ícone oficial: antes as duas
+                // viravam um número só e o modo Artista caía sempre em "App".
+                val nameMode = if (listening) prefs.musicNameMode else -1
+                val oficial = prefs.officialAppIcon
                 val now = System.currentTimeMillis()
                 val pulou = m.playing && lastKey != null && kotlin.math.abs((now - sentStart) - m.positionMs) > 4_000
-                val key = "${m.trackKey}|${m.playing}|$mode|$artMp"
+                val key = "${m.trackKey}|${m.playing}|$nameMode|$oficial|$artMp"
                 if (key != lastKey || pulou) {
                     lastKey = key
                     _detected.value = m.title
@@ -299,10 +302,10 @@ class PresenceService : Service() {
 
                     // Sem o ícone oficial, o nome leva um caractere invisível para o Discord
                     // não trocar pela versão oficial do app (que ignora a nossa capa).
-                    val app = if (prefs.officialAppIcon) m.appLabel else m.appLabel + "\u200B"
+                    val app = if (oficial) m.appLabel else m.appLabel + "\u200B"
                     val (nome, detalhes, estado) = if (!listening) {
                         Triple(app, m.title, m.artist)
-                    } else when (mode) {
+                    } else when (nameMode) {
                         1 -> Triple(m.artist ?: app, m.title, "no $app")
                         2 -> Triple(m.title, m.artist ?: app, "no $app")
                         else -> Triple(app, m.title, m.artist)
@@ -378,9 +381,9 @@ class PresenceService : Service() {
 
                 val detalhe = prefs.robloxDetail
                 val universo = pres.universeId ?: pres.placeId?.let { RobloxApi.universoDoLugar(it) }
-                val jogo = if (detalhe && universo != null) RobloxApi.jogo(universo) else null
+                val jogo = if (detalhe && universo != null) RobloxApi.jogo(universo, cookie, pres.local) else null
 
-                val key = "$detalhe|${pres.placeId}|${pres.serverId}"
+                val key = "$detalhe|${pres.placeId}|${pres.serverId}|${jogo?.nome}"
                 if (key != lastKey) {
                     if (lastKey == null || !lastKey!!.startsWith("$detalhe|${pres.placeId}|")) {
                         desde = System.currentTimeMillis()
