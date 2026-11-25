@@ -242,6 +242,45 @@ object DiscordApi {
         return createApplication(token, "RPM")
     }
 
+
+    /**
+     * Sobe a imagem como asset do aplicativo da conta e devolve o ID do asset,
+     * que pode ir direto em large_image/small_image (é o jeito nativo do RPC).
+     */
+    suspend fun uploadAppAsset(token: String, appId: String, bytes: ByteArray): String = withContext(Dispatchers.IO) {
+        val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+        val body = JSONObject()
+            .put("name", "rpm_" + System.currentTimeMillis())
+            .put("type", 1)
+            .put("image", "data:image/png;base64,$b64")
+        val request = Request.Builder()
+            .url("https://discord.com/api/v9/oauth2/applications/$appId/assets")
+            .header("Authorization", token)
+            .header("User-Agent", UA)
+            .header("X-Super-Properties", superProperties)
+            .post(body.toString().toRequestBody(JSON))
+            .build()
+        client.newCall(request).execute().use { r ->
+            val raw = r.body?.string().orEmpty()
+            require(r.isSuccessful) { "asset HTTP ${r.code}: ${raw.take(90)}" }
+            JSONObject(raw).getString("id")
+        }
+    }
+
+    /** Apaga um asset antigo, para não encher o aplicativo de imagens. */
+    suspend fun deleteAppAsset(token: String, appId: String, assetId: String) = withContext(Dispatchers.IO) {
+        runCatching {
+            val request = Request.Builder()
+                .url("https://discord.com/api/v9/oauth2/applications/$appId/assets/$assetId")
+                .header("Authorization", token)
+                .header("User-Agent", UA)
+                .delete()
+                .build()
+            client.newCall(request).execute().close()
+        }
+        Unit
+    }
+
     private fun JSONObject.str(key: String): String? =
         if (isNull(key)) null else optString(key).ifBlank { null }
 }

@@ -19,17 +19,58 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
+import com.pedrowyu.rpm.data.AppDetector
+import com.pedrowyu.rpm.data.DiscordApi
 import com.pedrowyu.rpm.data.Preset
 import com.pedrowyu.rpm.data.PresetGroup
+import com.pedrowyu.rpm.data.Prefs
+import com.pedrowyu.rpm.data.TokenStore
 import com.pedrowyu.rpm.service.PresenceService
+import kotlinx.coroutines.launch
 import com.pedrowyu.rpm.ui.theme.RpmColors
 
 @Composable
 fun PresetsScreen(title: String, groups: List<PresetGroup>, onBack: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val running by PresenceService.running.collectAsState()
     val status by PresenceService.status.collectAsState()
     var active by remember { mutableStateOf<String?>(null) }
+    var preparando by remember { mutableStateOf(false) }
+
+    /** Ativa o preset, com a imagem quando houver (ícone do app ou link). */
+    fun ativar(preset: Preset) {
+        active = preset.name
+        PresenceService.start(context, preset.toActivity())
+        val token = TokenStore(context).get() ?: return
+        val prefs = Prefs(context)
+        scope.launch {
+            preparando = true
+            val imagem = runCatching {
+                val appId = DiscordApi.ensureAppId(token, prefs.appId).also { prefs.appId = it }
+                val png = preset.packageName?.let { AppDetector(context).iconPng(it) }
+                when {
+                    png != null -> appId to DiscordApi.uploadAppAsset(token, appId, png)
+                    preset.imageUrl != null -> appId to DiscordApi.externalAsset(token, appId, preset.imageUrl)
+                    else -> null
+                }
+            }.getOrNull()
+            preparando = false
+            if (imagem != null && active == preset.name) {
+                PresenceService.start(
+                    context,
+                    preset.toActivity().copy(
+                        largeImage = imagem.second,
+                        largeText = preset.name,
+                        applicationId = imagem.first,
+                    ),
+                )
+            }
+        }
+    }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         TopBar(title, onBack)
@@ -43,7 +84,7 @@ fun PresetsScreen(title: String, groups: List<PresetGroup>, onBack: () -> Unit) 
                     Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    StatusPill(active?.let { "Ativo: $it" } ?: status, RpmColors.Online)
+                    StatusPill(if (preparando) "Preparando imagem…" else active?.let { "Ativo: $it" } ?: status, RpmColors.Online)
                     GhostButton("Parar", { PresenceService.stop(context); active = null }, icon = Icons.Rounded.Close)
                 }
             }
@@ -52,10 +93,7 @@ fun PresetsScreen(title: String, groups: List<PresetGroup>, onBack: () -> Unit) 
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SectionLabel(group.title)
                     group.presets.forEach { preset ->
-                        PresetRow(preset, active == preset.name) {
-                            PresenceService.start(context, preset.toActivity())
-                            active = preset.name
-                        }
+                        PresetRow(preset, active == preset.name) { ativar(preset) }
                     }
                 }
             }
@@ -70,14 +108,25 @@ private fun PresetRow(preset: Preset, isActive: Boolean, onClick: () -> Unit) {
         Modifier.fillMaxWidth().glass(16.dp).clickable(onClick = onClick).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val context = LocalContext.current
+        val icone: ImageBitmap? = remember(preset.packageName) {
+            preset.packageName?.let { pkg ->
+                runCatching { context.packageManager.getApplicationIcon(pkg).toBitmap(96, 96).asImageBitmap() }.getOrNull()
+            }
+        }
         Box(
-            Modifier.size(42.dp).clip(RoundedCornerShape(11.dp)).background(RpmColors.Brand),
+            Modifier.size(42.dp).clip(RoundedCornerShape(11.dp))
+                .background(if (icone == null) RpmColors.Brand else RpmColors.GlassStrong),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                preset.name.trim().firstOrNull()?.uppercase() ?: "?",
-                color = RpmColors.OnGold, fontWeight = FontWeight.Black,
-            )
+            if (icone != null) {
+                androidx.compose.foundation.Image(icone, null, Modifier.size(34.dp))
+            } else {
+                Text(
+                    preset.name.trim().firstOrNull()?.uppercase() ?: "?",
+                    color = RpmColors.OnGold, fontWeight = FontWeight.Black,
+                )
+            }
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {

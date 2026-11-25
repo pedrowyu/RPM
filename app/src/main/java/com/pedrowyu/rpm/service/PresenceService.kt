@@ -137,8 +137,11 @@ class PresenceService : Service() {
     private fun startAutoLoop(gw: DiscordGateway) {
         val detector = AppDetector(this)
         val prefs = Prefs(this)
+        val token = TokenStore(this).get()
         autoJob = scope.launch {
             var last: String? = null
+            var appId: String? = null
+            var iconAsset: String? = null
             while (isActive) {
                 val fg = runCatching { detector.current() }.getOrNull()
                 // Lista vazia = qualquer app; com itens, só os escolhidos.
@@ -147,8 +150,26 @@ class PresenceService : Service() {
                 if (label != last) {
                     last = label
                     _detected.value = label
-                    if (label != null) {
-                        gw.setPresence(RpcActivity(name = label, type = 0, startTimestamp = System.currentTimeMillis()))
+                    if (label != null && fg != null) {
+                        // Usa o ícone do próprio app como imagem da presença.
+                        val anterior = iconAsset
+                        iconAsset = if (token != null) runCatching {
+                            if (appId == null) appId = DiscordApi.ensureAppId(token, prefs.appId).also { prefs.appId = it }
+                            val png = detector.iconPng(fg.packageName) ?: return@runCatching null
+                            DiscordApi.uploadAppAsset(token, appId!!, png)
+                        }.getOrNull() else null
+                        if (anterior != null) appId?.let { DiscordApi.deleteAppAsset(token!!, it, anterior) }
+
+                        gw.setPresence(
+                            RpcActivity(
+                                name = label,
+                                type = 0,
+                                startTimestamp = System.currentTimeMillis(),
+                                largeImage = iconAsset,
+                                largeText = label,
+                                applicationId = if (iconAsset != null) appId else null,
+                            )
+                        )
                     } else {
                         gw.setPresence(null)
                     }
@@ -186,13 +207,17 @@ class PresenceService : Service() {
                 }
 
                 // Envia a capa uma vez por faixa, não a cada checagem.
+                // Capa do álbum / thumbnail do vídeo: vira asset do aplicativo.
                 if (token != null && m.art != null && m.trackKey != artTrack) {
                     artTrack = m.trackKey
+                    val anterior = artMp
                     artMp = runCatching {
                         if (appId == null) appId = DiscordApi.ensureAppId(token, prefs.appId).also { prefs.appId = it }
-                        val url = DiscordApi.uploadImage(with(MediaReader) { m.art.toPng() }, "art.png")
-                        DiscordApi.externalAsset(token, appId!!, url)
+                        DiscordApi.uploadAppAsset(token, appId!!, with(MediaReader) { m.art.toPng() })
                     }.getOrNull()
+                    if (anterior != null && artMp != null) {
+                        appId?.let { DiscordApi.deleteAppAsset(token, it, anterior) }
+                    }
                 }
 
                 val key = "${m.trackKey}|${m.playing}"
