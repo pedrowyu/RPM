@@ -53,7 +53,7 @@ fun CustomRpcScreen(user: DiscordUser?, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val token = remember { TokenStore(context).get() }
-    val appId = remember { Prefs(context).appId }
+    val appId = remember { Prefs(context).effectiveAppId }
 
     val running by PresenceService.running.collectAsState()
     val status by PresenceService.status.collectAsState()
@@ -69,7 +69,7 @@ fun CustomRpcScreen(user: DiscordUser?, onBack: () -> Unit) {
 
     fun process(img: ImageState, link: String?, uri: Uri?) {
         if (token == null) return
-        if (appId.isBlank()) { img.error = "Defina o Application ID em Ajustes"; return }
+        
         img.loading = true; img.error = null
         scope.launch {
             try {
@@ -146,12 +146,6 @@ fun CustomRpcScreen(user: DiscordUser?, onBack: () -> Unit) {
             }
 
             SectionCard("Imagens") {
-                if (appId.isBlank()) {
-                    Text(
-                        "Para usar imagens, defina um Application ID em Ajustes.",
-                        style = MaterialTheme.typography.bodySmall, color = RpmColors.Idle,
-                    )
-                }
                 ImageRow("Imagem grande", large) { link, uri -> process(large, link, uri) }
                 ImageRow("Imagem pequena", small) { link, uri -> process(small, link, uri) }
             }

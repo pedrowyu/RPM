@@ -41,6 +41,12 @@ object DiscordApi {
     private val client = OkHttpClient()
     private val JSON = "application/json".toMediaType()
 
+    /**
+     * Application ID usado por padrão para processar imagens no proxy do Discord,
+     * para o app funcionar sem configuração. Pode ser trocado em Ajustes.
+     */
+    const val DEFAULT_APP_ID = "1282538963492634724"
+
     private const val UA =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 

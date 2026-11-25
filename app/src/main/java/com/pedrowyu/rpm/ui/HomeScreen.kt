@@ -54,8 +54,8 @@ fun HomeScreen(user: DiscordUser?, onLogout: () -> Unit) {
             Route.Home -> FuncoesGrid(user, go = { route = it })
             Route.Custom -> CustomRpcScreen(user) { route = Route.Home }
             Route.AppRpm -> PresetsScreen("App RPM", Presets.appRpm) { route = Route.Home }
-            Route.Media -> PresetsScreen("Mídia", Presets.media) { route = Route.Home }
-            Route.Music -> PresetsScreen("Música", Presets.music) { route = Route.Home }
+            Route.Media -> MediaScreen("Mídia", listening = false) { route = Route.Home }
+            Route.Music -> MediaScreen("Música", listening = true) { route = Route.Home }
             Route.Roblox -> RobloxScreen { route = Route.Home }
             Route.Auto -> AutoScreen { route = Route.Home }
             Route.Settings -> SettingsScreen(user, onLogout) { route = Route.Home }
@@ -90,8 +90,8 @@ private fun FuncoesGrid(user: DiscordUser?, go: (Route) -> Unit) {
                     FuncItem(Icons.Filled.Edit, "Custom RPC", "Você cria do zero", Route.Custom),
                     FuncItem(Icons.Rounded.AutoMode, "Detecção automática", if (auto) "Ligado" else "Captura o app aberto", Route.Auto, active = auto),
                     FuncItem(Icons.Rounded.SportsEsports, "App RPM", "Presets de jogos", Route.AppRpm),
-                    FuncItem(Icons.Rounded.PlayCircle, "Mídia", "YouTube, anime, lives", Route.Media),
-                    FuncItem(Icons.Rounded.MusicNote, "Música", "Apps de música", Route.Music),
+                    FuncItem(Icons.Rounded.PlayCircle, "Mídia", "Vídeo que você assiste", Route.Media),
+                    FuncItem(Icons.Rounded.MusicNote, "Música", "Música que você ouve", Route.Music),
                     FuncItem(Icons.Rounded.Apps, "Roblox", "Mostre seu jogo", Route.Roblox),
                 ),
                 go,
@@ -182,8 +182,7 @@ private fun SettingsScreen(user: DiscordUser?, onLogout: () -> Unit, onBack: () 
 
             SectionCard("Imagens (avançado)") {
                 Text(
-                    "Para usar imagens no Custom RPC, cole o ID de um aplicativo Discord " +
-                        "(crie em discord.com/developers → New Application → copie o Application ID).",
+                        "Opcional: o RPM já vem com um ID embutido. Se as imagens não aparecerem, crie um app em discord.com/developers e cole o Application ID aqui.",
                     style = MaterialTheme.typography.bodySmall,
                     color = RpmColors.Muted,
                 )
@@ -197,7 +196,7 @@ private fun SettingsScreen(user: DiscordUser?, onLogout: () -> Unit, onBack: () 
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text("RPM · Rich Presence Mobile", fontWeight = FontWeight.SemiBold)
-                        Text("Versão 0.4.0", style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
+                        Text("Versão 0.5.0", style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
                     }
                 }
             }

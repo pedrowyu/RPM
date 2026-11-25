@@ -13,6 +13,7 @@ data class RpcActivity(
     val details: String? = null,
     val state: String? = null,
     val startTimestamp: Long? = null,
+    val endTimestamp: Long? = null,
     val largeImage: String? = null,   // "mp:external/..." vindo do proxy do Discord
     val largeText: String? = null,
     val smallImage: String? = null,
@@ -24,7 +25,12 @@ data class RpcActivity(
         put("type", type)
         details?.let { put("details", it) }
         state?.let { put("state", it) }
-        startTimestamp?.let { put("timestamps", JSONObject().put("start", it)) }
+        if (startTimestamp != null || endTimestamp != null) {
+            val ts = JSONObject()
+            startTimestamp?.let { ts.put("start", it) }
+            endTimestamp?.let { ts.put("end", it) }
+            put("timestamps", ts)
+        }
         applicationId?.let { put("application_id", it) }
         val assets = JSONObject()
         largeImage?.let { assets.put("large_image", it) }
