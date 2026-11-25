@@ -16,6 +16,9 @@ import androidx.core.content.ContextCompat
 import com.pedrowyu.rpm.MainActivity
 import com.pedrowyu.rpm.R
 import com.pedrowyu.rpm.data.AppDetector
+import com.pedrowyu.rpm.data.DiscordApi
+import com.pedrowyu.rpm.data.MediaReader
+import com.pedrowyu.rpm.data.Prefs
 import com.pedrowyu.rpm.data.TokenStore
 import com.pedrowyu.rpm.gateway.DiscordGateway
 import com.pedrowyu.rpm.gateway.RpcActivity
@@ -44,6 +47,8 @@ class PresenceService : Service() {
         val auto: StateFlow<Boolean> = _auto
         private val _detected = MutableStateFlow<String?>(null)
         val detected: StateFlow<String?> = _detected
+        private val _media = MutableStateFlow(false)
+        val media: StateFlow<Boolean> = _media
 
         private const val CHANNEL = "presence"
         private const val NOTIF_ID = 1
@@ -66,6 +71,14 @@ class PresenceService : Service() {
 
         fun startAuto(context: Context) {
             val intent = Intent(context, PresenceService::class.java).putExtra("auto", true)
+            ContextCompat.startForegroundService(context, intent)
+        }
+
+        /** listening = true mostra como "Ouvindo" (música); false mostra como "Assistindo". */
+        fun startMedia(context: Context, listening: Boolean) {
+            val intent = Intent(context, PresenceService::class.java)
+                .putExtra("media", true)
+                .putExtra("listening", listening)
             ContextCompat.startForegroundService(context, intent)
         }
 
@@ -105,13 +118,17 @@ class PresenceService : Service() {
         ).also { gateway = it; it.connect() }
 
         val isAuto = intent?.getBooleanExtra("auto", false) ?: false
+        val isMedia = intent?.getBooleanExtra("media", false) ?: false
         _auto.value = isAuto
+        _media.value = isMedia
         autoJob?.cancel()
-        if (isAuto) {
-            startAutoLoop(gw)
-        } else {
-            _detected.value = null
-            intent?.toActivity()?.let { gw.setPresence(it) }
+        when {
+            isAuto -> startAutoLoop(gw)
+            isMedia -> startMediaLoop(gw, intent?.getBooleanExtra("listening", true) ?: true)
+            else -> {
+                _detected.value = null
+                intent?.toActivity()?.let { gw.setPresence(it) }
+            }
         }
         return START_REDELIVER_INTENT
     }
@@ -138,6 +155,66 @@ class PresenceService : Service() {
         }
     }
 
+    /**
+     * Loop que espelha a música/vídeo tocando: título, artista, capa e a barra
+     * de progresso (via timestamps de início e fim).
+     */
+    private fun startMediaLoop(gw: DiscordGateway, listening: Boolean) {
+        val reader = MediaReader(this)
+        val token = TokenStore(this).get()
+        val appId = Prefs(this).effectiveAppId
+
+        autoJob = scope.launch {
+            var lastKey: String? = null
+            var artTrack: String? = null
+            var artMp: String? = null
+
+            while (isActive) {
+                val m = reader.active()
+                if (m == null) {
+                    if (lastKey != null) {
+                        lastKey = null
+                        _detected.value = null
+                        gw.setPresence(null)
+                    }
+                    delay(5_000)
+                    continue
+                }
+
+                // Envia a capa uma vez por faixa, não a cada checagem.
+                if (token != null && m.art != null && m.trackKey != artTrack) {
+                    artTrack = m.trackKey
+                    artMp = runCatching {
+                        val url = DiscordApi.uploadImage(with(MediaReader) { m.art.toPng() }, "art.png")
+                        DiscordApi.externalAsset(token, appId, url)
+                    }.getOrNull()
+                }
+
+                val key = "${m.trackKey}|${m.playing}"
+                if (key != lastKey) {
+                    lastKey = key
+                    _detected.value = m.title
+                    val start = System.currentTimeMillis() - m.positionMs
+                    val end = if (m.playing && m.durationMs > 0) start + m.durationMs else null
+                    gw.setPresence(
+                        RpcActivity(
+                            name = m.appLabel,
+                            type = if (listening) 2 else 3,
+                            details = m.title,
+                            state = m.artist ?: if (m.playing) null else "Pausado",
+                            startTimestamp = if (m.playing) start else null,
+                            endTimestamp = end,
+                            largeImage = artMp,
+                            largeText = m.album ?: m.appLabel,
+                            applicationId = if (artMp != null) appId else null,
+                        )
+                    )
+                }
+                delay(5_000)
+            }
+        }
+    }
+
     override fun onDestroy() {
         autoJob?.cancel()
         gateway?.close()
@@ -145,6 +222,7 @@ class PresenceService : Service() {
         _running.value = false
         _online.value = false
         _auto.value = false
+        _media.value = false
         _detected.value = null
         if (!fatal) _status.value = "Desligado"
         super.onDestroy()
