@@ -75,10 +75,10 @@ fun WelcomeScreen(onDiscordLogin: () -> Unit, onTokenLogin: () -> Unit) {
 private fun Feature(icon: ImageVector, title: String, subtitle: String) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(RpmColors.Violet.copy(alpha = 0.16f)),
+            Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(RpmColors.Gold.copy(alpha = 0.16f)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, null, tint = RpmColors.Violet, modifier = Modifier.size(22.dp))
+            Icon(icon, null, tint = RpmColors.Gold, modifier = Modifier.size(22.dp))
         }
         Spacer(Modifier.width(14.dp))
         Column {
@@ -155,7 +155,7 @@ fun WebLoginScreen(onBack: () -> Unit, onTokenFallback: () -> Unit, onToken: (St
         Box(
             Modifier
                 .fillMaxSize()
-                .background(RpmColors.Surface),
+                .background(RpmColors.BgElev),
         ) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
@@ -165,7 +165,7 @@ fun WebLoginScreen(onBack: () -> Unit, onTokenFallback: () -> Unit, onToken: (St
                         // A pagina carrega mas nao pinta pela GPU nesta WebView;
                         // forcar renderizacao por software resolve a tela preta.
                         setLayerType(android.view.View.LAYER_TYPE_SOFTWARE, null)
-                        setBackgroundColor(RpmColors.Surface.toArgb())
+                        setBackgroundColor(RpmColors.BgElev.toArgb())
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.databaseEnabled = true
@@ -240,7 +240,7 @@ fun WebLoginScreen(onBack: () -> Unit, onTokenFallback: () -> Unit, onToken: (St
                 LinearProgressIndicator(
                     progress = { progress / 100f },
                     modifier = Modifier.fillMaxWidth().height(3.dp).align(Alignment.TopCenter),
-                    color = RpmColors.Violet,
+                    color = RpmColors.Gold,
                     trackColor = Color.Transparent,
                 )
             }
@@ -280,7 +280,7 @@ fun WebLoginScreen(onBack: () -> Unit, onTokenFallback: () -> Unit, onToken: (St
 
             if (captured) {
                 Overlay {
-                    CircularProgressIndicator(color = RpmColors.Violet)
+                    CircularProgressIndicator(color = RpmColors.Gold)
                     Text("Entrando…", fontWeight = FontWeight.SemiBold)
                 }
             }
@@ -291,7 +291,7 @@ fun WebLoginScreen(onBack: () -> Unit, onTokenFallback: () -> Unit, onToken: (St
 @Composable
 private fun BoxScope.Overlay(content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.matchParentSize().background(RpmColors.Surface).padding(24.dp),
+        Modifier.matchParentSize().background(RpmColors.BgElev).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
         content = content,
@@ -319,7 +319,7 @@ fun TokenLoginScreen(onBack: () -> Unit, onToken: (String) -> Unit) {
                 visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
                 trailing = {
                     TextButton(onClick = { visible = !visible }) {
-                        Text(if (visible) "Ocultar" else "Mostrar", color = RpmColors.Violet)
+                        Text(if (visible) "Ocultar" else "Mostrar", color = RpmColors.Gold)
                     }
                 },
             )
