@@ -41,6 +41,7 @@ fun PresetsScreen(title: String, groups: List<PresetGroup>, onBack: () -> Unit) 
     val status by PresenceService.status.collectAsState()
     var active by remember { mutableStateOf<String?>(null) }
     var preparando by remember { mutableStateOf(false) }
+    var erroImagem by remember { mutableStateOf<String?>(null) }
 
     /** Ativa o preset, com a imagem quando houver (ícone do app ou link). */
     fun ativar(preset: Preset) {
@@ -50,15 +51,19 @@ fun PresetsScreen(title: String, groups: List<PresetGroup>, onBack: () -> Unit) 
         val prefs = Prefs(context)
         scope.launch {
             preparando = true
-            val imagem = runCatching {
+            erroImagem = null
+            val imagem = try {
                 val appId = DiscordApi.ensureAppId(token, prefs.appId).also { prefs.appId = it }
                 val png = preset.packageName?.let { AppDetector(context).iconPng(it) }
                 when {
-                    png != null -> appId to DiscordApi.uploadAppAsset(token, appId, png)
+                    png != null -> appId to DiscordApi.imageRef(token, appId, png)
                     preset.imageUrl != null -> appId to DiscordApi.externalAsset(token, appId, preset.imageUrl)
                     else -> null
                 }
-            }.getOrNull()
+            } catch (e: Exception) {
+                erroImagem = e.message?.take(140)
+                null
+            }
             preparando = false
             if (imagem != null && active == preset.name) {
                 PresenceService.start(
@@ -88,6 +93,10 @@ fun PresetsScreen(title: String, groups: List<PresetGroup>, onBack: () -> Unit) 
                     StatusPill(if (preparando) "Preparando imagem…" else active?.let { "Ativo: $it" } ?: status, RpmColors.Online)
                     GhostButton("Parar", { PresenceService.stop(context); active = null }, icon = Icons.Rounded.Close)
                 }
+            }
+
+            erroImagem?.let {
+                Text("Imagem: $it", color = RpmColors.Danger, style = MaterialTheme.typography.bodySmall)
             }
 
             groups.forEach { group ->
