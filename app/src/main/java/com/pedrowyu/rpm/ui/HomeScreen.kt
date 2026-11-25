@@ -182,7 +182,7 @@ private fun SettingsScreen(user: DiscordUser?, onLogout: () -> Unit, onBack: () 
 
             SectionCard("Imagens (avançado)") {
                 Text(
-                        "O RPM cria sozinho um aplicativo na sua conta do Discord para hospedar as imagens. Só mexa aqui se quiser usar um ID específico.",
+                        "O RPM cria sozinho um aplicativo chamado \"RPM Rich Presence\" na sua conta para hospedar as imagens. Não coloque aqui o ID de um bot ou app seu: o RPM troca a foto do aplicativo usado.",
                     style = MaterialTheme.typography.bodySmall,
                     color = RpmColors.Muted,
                 )
@@ -196,7 +196,7 @@ private fun SettingsScreen(user: DiscordUser?, onLogout: () -> Unit, onBack: () 
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text("RPM · Rich Presence Mobile", fontWeight = FontWeight.SemiBold)
-                        Text("Versão 0.10.1", style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
+                        Text("Versão 0.10.2", style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
                     }
                 }
             }

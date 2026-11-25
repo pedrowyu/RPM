@@ -201,8 +201,11 @@ object DiscordApi {
     }
 
 
-    /** Aplicativos Discord que a conta já possui (usados como host das imagens). */
-    suspend fun listApplications(token: String): List<String> = withContext(Dispatchers.IO) {
+    /** Nome do aplicativo próprio do RPM. Nenhum outro app da conta é usado. */
+    const val APP_NAME = "RPM Rich Presence"
+
+    /** (id, nome) dos aplicativos da conta. */
+    suspend fun listApplications(token: String): List<Pair<String, String>> = withContext(Dispatchers.IO) {
         val request = Request.Builder()
             .url("https://discord.com/api/v9/applications")
             .header("Authorization", token)
@@ -212,7 +215,11 @@ object DiscordApi {
         client.newCall(request).execute().use { r ->
             if (!r.isSuccessful) return@withContext emptyList()
             val arr = org.json.JSONArray(r.body?.string().orEmpty())
-            (0 until arr.length()).mapNotNull { arr.optJSONObject(it)?.optString("id")?.ifBlank { null } }
+            (0 until arr.length()).mapNotNull {
+                val o = arr.optJSONObject(it) ?: return@mapNotNull null
+                val id = o.optString("id").ifBlank { return@mapNotNull null }
+                id to o.optString("name")
+            }
         }
     }
 
@@ -238,8 +245,9 @@ object DiscordApi {
      */
     suspend fun ensureAppId(token: String, saved: String): String {
         if (saved.isNotBlank()) return saved
-        listApplications(token).firstOrNull()?.let { return it }
-        return createApplication(token, "RPM")
+        // Só reaproveita o aplicativo que o próprio RPM criou (pelo nome); nunca um bot ou app seu.
+        listApplications(token).firstOrNull { it.second == APP_NAME }?.let { return it.first }
+        return createApplication(token, APP_NAME)
     }
 
 
