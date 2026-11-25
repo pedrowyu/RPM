@@ -5,7 +5,10 @@ import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.os.Process
+import android.graphics.Bitmap
 import android.provider.Settings
+import androidx.core.graphics.drawable.toBitmap
+import java.io.ByteArrayOutputStream
 
 /** Lê qual app está em primeiro plano, via permissão de Acesso de uso. */
 class AppDetector(private val context: Context) {
@@ -51,6 +54,12 @@ class AppDetector(private val context: Context) {
     }
 
     data class InstalledApp(val packageName: String, val label: String)
+
+    /** Ícone do app em PNG, para virar a imagem da presença. */
+    fun iconPng(pkg: String, size: Int = 256): ByteArray? = runCatching {
+        val bmp = pm.getApplicationIcon(pkg).toBitmap(size, size, Bitmap.Config.ARGB_8888)
+        ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+    }.getOrNull()
 
     private fun isLauncher(pkg: String): Boolean {
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)

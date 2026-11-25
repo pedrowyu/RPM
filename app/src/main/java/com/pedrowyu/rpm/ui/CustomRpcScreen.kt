@@ -79,23 +79,25 @@ fun CustomRpcScreen(user: DiscordUser?, onBack: () -> Unit) {
                 val appId = DiscordApi.ensureAppId(token, prefs.appId).also { prefs.appId = it }
                 img.step = "1/3 app=$appId"
 
-                stage = "envio da imagem"
-                val url = when {
-                    uri != null -> {
-                        val bytes = context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
-                        img.preview = uri.toString()
-                        img.step = "2/3 enviando ${bytes.size / 1024}KB…"
-                        DiscordApi.uploadImage(bytes, "image.png")
-                    }
-                    !link.isNullOrBlank() -> { img.preview = link; link }
-                    else -> { img.loading = false; return@launch }
+                if (uri != null) {
+                    // Arquivo: vira asset do próprio aplicativo (sem site de terceiro).
+                    stage = "envio do arquivo"
+                    val bytes = context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
+                    img.preview = uri.toString()
+                    img.step = "2/3 enviando ${bytes.size / 1024}KB…"
+                    val assetId = DiscordApi.uploadAppAsset(token, appId, bytes)
+                    img.mp = assetId
+                    img.step = "3/3 asset=$assetId"
+                } else if (!link.isNullOrBlank()) {
+                    stage = "proxy do Discord"
+                    img.preview = link
+                    val mp = DiscordApi.externalAsset(token, appId, link)
+                    img.mp = mp
+                    img.step = "3/3 ${mp.take(48)}"
+                } else {
+                    img.loading = false
+                    return@launch
                 }
-                img.step = "2/3 url=${url.take(42)}"
-
-                stage = "proxy do Discord"
-                val mp = DiscordApi.externalAsset(token, appId, url)
-                img.mp = mp
-                img.step = "3/3 ${mp.take(48)}"
             } catch (e: Exception) {
                 img.error = "Falhou em $stage: ${e.message ?: e.javaClass.simpleName}"
                 img.mp = null
