@@ -7,9 +7,11 @@ class Prefs(context: Context) {
     private val p = context.getSharedPreferences("prefs", Context.MODE_PRIVATE)
 
     /** Application ID usado para processar imagens. Criado sozinho na conta do usuário. */
+    // Chave nova de propósito: o valor antigo ("app_id") podia ser um app/bot do usuário
+    // e passa a ser ignorado. O RPM cria o próprio aplicativo na próxima imagem.
     var appId: String
-        get() = p.getString("app_id", "").orEmpty()
-        set(v) = p.edit().putString("app_id", v.trim()).apply()
+        get() = p.getString("rpm_app_id", "").orEmpty()
+        set(v) = p.edit().putString("rpm_app_id", v.trim()).remove("app_id").apply()
 
     /**
      * Apps escolhidos para a detecção automática.
