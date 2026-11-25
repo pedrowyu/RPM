@@ -243,18 +243,15 @@ object DiscordApi {
      * Devolve um application_id válido: o que já estiver salvo, senão um da conta,
      * senão cria um novo. É o que faz as imagens funcionarem sem configuração.
      */
-    class PrecisaCriarApp : Exception(
-        "Crie o aplicativo \"$APP_NAME\" no site do Discord (veja em Ajustes → Imagens)."
-    )
+    /**
+     * Aplicativo oficial do RPM, compartilhado por todos os usuários (como o Kizzy faz).
+     * O proxy de imagens aceita qualquer aplicativo existente e não altera nada nele.
+     */
+    const val DEFAULT_APP_ID = "1575222697527607569"
 
-    suspend fun ensureAppId(token: String, saved: String): String {
-        if (saved.isNotBlank()) return saved
-        // Só usa o aplicativo do RPM (achado pelo nome); nunca um bot ou outro app seu.
-        listApplications(token).firstOrNull { it.second == APP_NAME }?.let { return it.first }
-        // Criar pela API pede captcha; se pedir, a pessoa cria uma vez pelo navegador.
-        return runCatching { createApplication(token, APP_NAME) }
-            .getOrElse { throw PrecisaCriarApp() }
-    }
+    /** ID salvo manualmente em Ajustes, senão o aplicativo oficial do RPM. */
+    @Suppress("UNUSED_PARAMETER")
+    suspend fun ensureAppId(token: String, saved: String): String = saved.ifBlank { DEFAULT_APP_ID }
 
 
     /**
