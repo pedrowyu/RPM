@@ -135,6 +135,9 @@ object GameArt {
     /** Capa vinda de imagem deitada: encaixa inteira, sem cortar. */
     private fun paisagem(url: String, fonte: String) = Capa(wsrv(url, 1000, "contain"), wsrv(url, 160, "contain"), fonte)
 
+    /** Imagem em pé (capa de anime/mangá) preenchendo o quadrado 1000x1000. */
+    fun preencher(url: String) = wsrv(url, 1000, "cover")
+
     /** Link colado pela pessoa: encaixa sem cortar. */
     fun personalizada(url: String) = paisagem(url, "sua imagem")
 

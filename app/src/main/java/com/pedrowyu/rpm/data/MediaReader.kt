@@ -177,10 +177,21 @@ class MediaReader(private val context: Context) {
             "com.android.chrome", "org.mozilla.firefox", "com.opera.browser", "com.brave.browser",
             "com.sec.android.app.sbrowser", "com.microsoft.emmx", "com.plexapp.android",
             "com.funimation.FunimationNow", "com.hidive.hidiveapp",
+            "com.tomatos.appclient",
         )
 
+        /** Apps de anime: a presença ganha capa e nome do anime pelo AniList. */
+        private val ANIME = setOf(
+            "com.tomatos.appclient", "com.crunchyroll.crunchyroid", "com.hidive.hidiveapp",
+            "com.funimation.FunimationNow", "xyz.jmir.tachiyomi.mi", "eu.kanade.tachiyomi.animiru",
+            "app.anikku", "ani.dantotsu", "ani.awery", "com.lagradost.cloudstream3",
+        )
+
+        fun ehAnime(pkg: String): Boolean =
+            pkg in ANIME || pkg.contains("anime", true) || pkg.contains("aniyomi") || pkg.contains("animiru")
+
         fun ehVideo(pkg: String): Boolean =
-            pkg in VIDEO || pkg.contains("youtube") && !pkg.contains("music") || pkg.contains("browser")
+            pkg in VIDEO || ehAnime(pkg) || pkg.contains("youtube") && !pkg.contains("music") || pkg.contains("browser")
 
         /** O acesso a notificações é o que libera as sessões de mídia. */
         fun hasAccess(context: Context): Boolean {

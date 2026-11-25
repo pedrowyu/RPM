@@ -18,10 +18,17 @@ class AppDetector(private val context: Context) {
 
     data class Foreground(val packageName: String, val label: String)
 
-    /** Pacote em primeiro plano agora, ou null. Ignora o próprio launcher e o RPM. */
+    /**
+     * Pacote em primeiro plano agora, ou null. Ignora o próprio RPM, a tela inicial e a
+     * tela apagada. Olha as últimas horas (antes eram só 10 s, e o app "esquecia" quem
+     * estava aberto quando a pessoa ficava parada na mesma tela).
+     */
     fun current(): Foreground? {
+        val power = context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+        if (!power.isInteractive) return null
+
         val now = System.currentTimeMillis()
-        val events = usm.queryEvents(now - 10_000, now)
+        val events = usm.queryEvents(now - 6 * 60 * 60 * 1000L, now)
         val event = android.app.usage.UsageEvents.Event()
         var lastPkg: String? = null
         while (events.hasNextEvent()) {
@@ -68,6 +75,15 @@ class AppDetector(private val context: Context) {
     }
 
     companion object {
+        private val LEITORES = setOf(
+            "app.mihon", "app.mihon.debug", "app.komikku", "eu.kanade.tachiyomi", "eu.kanade.tachiyomi.sy",
+            "eu.kanade.tachiyomi.j2k", "org.koitharu.kotatsu", "app.kuukiyomi", "xyz.nulldev.tachiyomi.yokai",
+        )
+
+        /** Mihon e forks (Komikku, TachiyomiSY, J2K, Kotatsu…). */
+        fun ehLeitorDeManga(pkg: String): Boolean =
+            pkg in LEITORES || listOf("mihon", "tachiyomi", "komikku", "kotatsu", "yokai").any { pkg.contains(it) }
+
         fun hasPermission(context: Context): Boolean {
             val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
             val mode = appOps.unsafeCheckOpNoThrow(

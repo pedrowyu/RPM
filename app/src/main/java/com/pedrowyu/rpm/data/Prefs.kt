@@ -55,6 +55,11 @@ class Prefs(context: Context) {
         get() = p.getString("yt_key", "").orEmpty()
         set(v) = p.edit().putString("yt_key", v.trim()).apply()
 
+    /** Usuário do AniList (público) para mostrar o mangá lido no Mihon. */
+    var anilistUser: String
+        get() = p.getString("anilist_user", "").orEmpty()
+        set(v) = p.edit().putString("anilist_user", v.trim()).apply()
+
     var selectedApps: Set<String>
         get() = p.getStringSet("auto_apps", emptySet())?.toSet() ?: emptySet()
         set(v) = p.edit().putStringSet("auto_apps", v).apply()
