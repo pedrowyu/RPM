@@ -15,6 +15,9 @@ object SteamArt {
     private val client = OkHttpClient()
     private val cache = mutableMapOf<String, String?>()
 
+    private fun normaliza(s: String) =
+        s.lowercase().replace(Regex("[^a-z0-9 ]"), "").replace(Regex(" +"), " ").trim()
+
     suspend fun headerUrl(gameName: String): String? {
         cache[gameName]?.let { return it }
         if (cache.containsKey(gameName)) return null
@@ -30,7 +33,18 @@ object SteamArt {
                     if (!r.isSuccessful) return@use null
                     val arr = JSONArray(r.body?.string().orEmpty())
                     if (arr.length() == 0) return@use null
-                    val appId = arr.getJSONObject(0).getString("appid")
+
+                    // Só aceita resultado exato ou que comece com o nome, para não
+                    // trazer capa errada (ex.: "Ruined King" ao buscar League of Legends).
+                    val alvo = normaliza(gameName)
+                    var escolhido: String? = null
+                    for (i in 0 until arr.length()) {
+                        val item = arr.optJSONObject(i) ?: continue
+                        val nome = normaliza(item.optString("name"))
+                        if (nome == alvo) { escolhido = item.getString("appid"); break }
+                        if (escolhido == null && nome.startsWith(alvo)) escolhido = item.getString("appid")
+                    }
+                    val appId = escolhido ?: return@use null
                     "https://cdn.cloudflare.steamstatic.com/steam/apps/$appId/header.jpg"
                 }
             }.getOrNull()
