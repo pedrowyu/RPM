@@ -54,11 +54,19 @@ fun PresetsScreen(title: String, groups: List<PresetGroup>, onBack: () -> Unit) 
     var versao by remember { mutableIntStateOf(0) }   // força recarregar depois de trocar imagem
 
     /** Ativa o preset e, em seguida, acrescenta a imagem quando houver. */
+    /** Plataformas que o próprio Discord sabe desenhar ("Jogando no …" com a logo dele). */
+    fun codigoDiscord(plataforma: String): String? = when (plataforma) {
+        "Xbox" -> "xbox"
+        "PlayStation" -> "ps5"
+        else -> null
+    }
+
     fun ativar(preset: Preset, plataforma: String) {
+        val nativa = codigoDiscord(plataforma)
         active = preset.name
         erroImagem = null
         // Vai de imediato com o nome da plataforma; a imagem entra logo depois.
-        PresenceService.start(context, preset.toActivity().copy(smallText = plataforma))
+        PresenceService.start(context, preset.toActivity().copy(smallText = plataforma, platform = nativa))
         val token = TokenStore(context).get() ?: return
         scope.launch {
             preparando = true
@@ -80,7 +88,8 @@ fun PresetsScreen(title: String, groups: List<PresetGroup>, onBack: () -> Unit) 
                 }
                 // Logo da plataforma: a do usuário, senão o emblema próprio do RPM.
                 val logo = prefs.platformImage(plataforma)
-                pequena = runCatching {
+                // No Xbox/PlayStation o Discord já põe a logo no cabeçalho; dispensa o selo.
+                if (nativa == null) pequena = runCatching {
                     if (logo != null) DiscordApi.externalAsset(token, appId, logo)
                     else PlatformBadge.png(plataforma)?.let { DiscordApi.imageRef(token, appId, it) }
                 }.getOrNull()
@@ -97,6 +106,7 @@ fun PresetsScreen(title: String, groups: List<PresetGroup>, onBack: () -> Unit) 
                         smallImage = pequena,
                         smallText = plataforma,
                         applicationId = appIdUsado,
+                        platform = nativa,
                     ),
                 )
             }
