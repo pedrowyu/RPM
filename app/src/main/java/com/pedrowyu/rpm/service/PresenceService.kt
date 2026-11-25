@@ -20,6 +20,7 @@ import com.pedrowyu.rpm.data.DiscordApi
 import com.pedrowyu.rpm.data.MediaReader
 import com.pedrowyu.rpm.data.Prefs
 import com.pedrowyu.rpm.data.RobloxApi
+import com.pedrowyu.rpm.data.YouTubeThumb
 import com.pedrowyu.rpm.data.TokenStore
 import com.pedrowyu.rpm.gateway.DiscordGateway
 import com.pedrowyu.rpm.gateway.RpcActivity
@@ -218,6 +219,7 @@ class PresenceService : Service() {
             var artTrack: String? = null
             var artMp: String? = null
             var appId: String? = null
+            var ytId: String? = null
 
             while (isActive) {
                 val m = reader.active(kind)
@@ -233,12 +235,19 @@ class PresenceService : Service() {
 
                 // Capa / thumbnail: uma vez por faixa. Primeiro o link que o próprio
                 // app fornece; senão a imagem, hospedada pelo CDN do Discord.
-                if (token != null && m.trackKey != artTrack && (m.artUrl != null || m.art != null)) {
+                if (token != null && m.trackKey != artTrack) {
                     artTrack = m.trackKey
+                    ytId = null
                     artMp = try {
                         if (appId == null) appId = DiscordApi.ensureAppId(token, prefs.appId).also { prefs.appId = it }
+                        // YouTube: acha o vídeo pelo título/canal e usa a thumbnail pública.
+                        val yt = if (!listening && YouTubeThumb.ehYouTube(m.pkg)) {
+                            YouTubeThumb.videoId(m.title, m.artist)?.also { ytId = it }
+                                ?.let { runCatching { DiscordApi.externalAsset(token, appId!!, YouTubeThumb.thumb(it)) }.getOrNull() }
+                        } else null
                         val url = m.artUrl
-                        (if (url != null) runCatching { DiscordApi.externalAsset(token, appId!!, url) }.getOrNull() else null)
+                        yt
+                            ?: (if (url != null) runCatching { DiscordApi.externalAsset(token, appId!!, url) }.getOrNull() else null)
                             ?: m.art?.let { DiscordApi.imageRef(token, appId!!, with(MediaReader) { it.toPng() }) }
                     } catch (e: Exception) {
                         _imageError.value = e.message?.take(120)
@@ -279,7 +288,8 @@ class PresenceService : Service() {
                             endTimestamp = end,
                             largeImage = artMp,
                             largeText = m.album ?: app,
-                            applicationId = if (artMp != null) appId else null,
+                            applicationId = if (artMp != null || ytId != null) appId else null,
+                            buttons = ytId?.let { listOf("Assistir no YouTube" to YouTubeThumb.watch(it)) } ?: emptyList(),
                         )
                     )
                 }
