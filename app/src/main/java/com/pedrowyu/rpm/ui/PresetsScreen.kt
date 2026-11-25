@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 import com.pedrowyu.rpm.data.AppDetector
@@ -116,7 +117,7 @@ private fun PresetRow(preset: Preset, isActive: Boolean, onClick: () -> Unit) {
         }
         Box(
             Modifier.size(42.dp).clip(RoundedCornerShape(11.dp))
-                .background(if (icone == null) RpmColors.Brand else RpmColors.GlassStrong),
+                .background(if (icone == null) RpmColors.Brand else SolidColor(RpmColors.GlassStrong)),
             contentAlignment = Alignment.Center,
         ) {
             if (icone != null) {
