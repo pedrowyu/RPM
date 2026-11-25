@@ -97,7 +97,7 @@ fun NativeLoginScreen(
                     visualTransformation = if (showPass) VisualTransformation.None else PasswordVisualTransformation(),
                     trailing = {
                         TextButton(onClick = { showPass = !showPass }) {
-                            Text(if (showPass) "Ocultar" else "Mostrar", color = RpmColors.Violet)
+                            Text(if (showPass) "Ocultar" else "Mostrar", color = RpmColors.Gold)
                         }
                     },
                 )
@@ -138,7 +138,7 @@ fun NativeLoginScreen(
 
             if (loading) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                    CircularProgressIndicator(color = RpmColors.Violet, modifier = Modifier.size(22.dp))
+                    CircularProgressIndicator(color = RpmColors.Gold, modifier = Modifier.size(22.dp))
                 }
             }
 

@@ -34,14 +34,21 @@ import com.pedrowyu.rpm.data.DiscordUser
 import com.pedrowyu.rpm.ui.theme.RpmColors
 import kotlinx.coroutines.delay
 
-/** Fundo escuro com dois brilhos suaves (violeta em cima, ciano embaixo). */
+/** Painel de vidro: véu translúcido sobre base escura, com borda que brilha no topo. */
+fun Modifier.glass(radius: Dp = 24.dp): Modifier = this
+    .clip(RoundedCornerShape(radius))
+    .background(RpmColors.BgElev.copy(alpha = 0.55f))
+    .background(RpmColors.Glass)
+    .border(1.dp, RpmColors.GlassBorder, RoundedCornerShape(radius))
+
+/** Fundo preto com brilho dourado no topo e brasa discreta embaixo. */
 fun Modifier.glowBackground(): Modifier = drawBehind {
-    val r1 = size.width * 0.95f
-    val c1 = Offset(size.width * 0.15f, size.height * 0.12f)
-    drawCircle(Brush.radialGradient(listOf(RpmColors.Violet.copy(alpha = 0.30f), Color.Transparent), c1, r1), r1, c1)
-    val r2 = size.width * 0.8f
-    val c2 = Offset(size.width * 0.95f, size.height * 0.85f)
-    drawCircle(Brush.radialGradient(listOf(RpmColors.Cyan.copy(alpha = 0.16f), Color.Transparent), c2, r2), r2, c2)
+    val r1 = size.width * 1.1f
+    val c1 = Offset(size.width * 0.18f, size.height * 0.05f)
+    drawCircle(Brush.radialGradient(listOf(RpmColors.Gold.copy(alpha = 0.16f), Color.Transparent), c1, r1), r1, c1)
+    val r2 = size.width * 0.9f
+    val c2 = Offset(size.width * 0.9f, size.height * 0.92f)
+    drawCircle(Brush.radialGradient(listOf(RpmColors.Ember.copy(alpha = 0.10f), Color.Transparent), c2, r2), r2, c2)
 }
 
 @Composable
@@ -61,20 +68,23 @@ fun GradientButton(
     icon: ImageVector? = null,
     enabled: Boolean = true,
 ) {
+    val shape = RoundedCornerShape(16.dp)
+    val content = if (enabled) RpmColors.OnGold else RpmColors.Muted
     Box(
         modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(if (enabled) RpmColors.Brand else SolidColor(RpmColors.Outline))
+            .clip(shape)
+            .background(if (enabled) RpmColors.Brand else SolidColor(RpmColors.GlassStrong))
+            .then(if (enabled) Modifier.border(1.dp, RpmColors.GoldBright.copy(alpha = 0.5f), shape) else Modifier)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(vertical = 16.dp, horizontal = 20.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
-                Icon(icon, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                Icon(icon, null, tint = content, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
             }
-            Text(text, color = if (enabled) Color.White else RpmColors.Muted, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+            Text(text, color = content, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         }
     }
 }
@@ -89,9 +99,7 @@ fun GhostButton(
 ) {
     Box(
         modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(RpmColors.SurfaceHigh)
-            .border(1.dp, RpmColors.Outline, RoundedCornerShape(18.dp))
+            .glass(16.dp)
             .clickable(onClick = onClick)
             .padding(vertical = 16.dp, horizontal = 20.dp),
         contentAlignment = Alignment.Center,
@@ -124,9 +132,7 @@ fun SectionCard(title: String, modifier: Modifier = Modifier, content: @Composab
     Column(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(RpmColors.Surface)
-            .border(1.dp, RpmColors.Outline, RoundedCornerShape(24.dp))
+            .glass(24.dp)
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -165,13 +171,13 @@ fun RpmTextField(
         trailingIcon = trailing,
         modifier = modifier.fillMaxWidth(),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = RpmColors.Violet,
+            focusedBorderColor = RpmColors.Gold,
             unfocusedBorderColor = RpmColors.Outline,
-            focusedContainerColor = RpmColors.SurfaceHigh,
-            unfocusedContainerColor = RpmColors.SurfaceHigh,
-            focusedLabelColor = RpmColors.Violet,
+            focusedContainerColor = RpmColors.GlassStrong,
+            unfocusedContainerColor = RpmColors.GlassStrong,
+            focusedLabelColor = RpmColors.Gold,
             unfocusedLabelColor = RpmColors.Muted,
-            cursorColor = RpmColors.Violet,
+            cursorColor = RpmColors.Gold,
         ),
     )
 }
@@ -180,7 +186,7 @@ fun RpmTextField(
 fun Avatar(url: String?, size: Dp, modifier: Modifier = Modifier, dotColor: Color? = null, ringColor: Color = RpmColors.Bg) {
     Box(modifier.size(size)) {
         Box(
-            Modifier.fillMaxSize().clip(CircleShape).background(RpmColors.SurfaceHigh),
+            Modifier.fillMaxSize().clip(CircleShape).background(RpmColors.GlassStrong),
             contentAlignment = Alignment.Center,
         ) {
             if (url == null) {
@@ -257,9 +263,7 @@ fun ActivityPreviewCard(
     }
     val shape = RoundedCornerShape(24.dp)
 
-    Column(
-        Modifier.fillMaxWidth().clip(shape).background(RpmColors.Surface).border(1.dp, RpmColors.Outline, shape),
-    ) {
+    Column(Modifier.fillMaxWidth().glass(24.dp)) {
         Box(Modifier.fillMaxWidth().height(96.dp)) {
             Box(Modifier.fillMaxWidth().height(60.dp).background(RpmColors.Brand))
             Box(
@@ -267,10 +271,10 @@ fun ActivityPreviewCard(
                     .align(Alignment.BottomStart)
                     .padding(start = 14.dp)
                     .size(76.dp)
-                    .background(RpmColors.Surface, CircleShape)
+                    .background(RpmColors.BgElev, CircleShape)
                     .padding(4.dp),
             ) {
-                Avatar(url = user?.avatarUrl, size = 68.dp, dotColor = RpmColors.Online, ringColor = RpmColors.Surface)
+                Avatar(url = user?.avatarUrl, size = 68.dp, dotColor = RpmColors.Online, ringColor = RpmColors.BgElev)
             }
         }
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp)) {
@@ -278,7 +282,7 @@ fun ActivityPreviewCard(
             if (user != null) Text("@${user.username}", style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
             Spacer(Modifier.height(14.dp))
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(RpmColors.SurfaceHigh).padding(14.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(RpmColors.GlassStrong).padding(14.dp),
             ) {
                 Text(
                     TYPE_HEADER[type] ?: "JOGANDO",
@@ -295,7 +299,7 @@ fun ActivityPreviewCard(
                     ) {
                         Text(
                             name.trim().firstOrNull()?.uppercase() ?: "R",
-                            color = Color.White,
+                            color = RpmColors.OnGold,
                             fontWeight = FontWeight.Black,
                             fontSize = 26.sp,
                         )

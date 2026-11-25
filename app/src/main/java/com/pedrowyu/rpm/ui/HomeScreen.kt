@@ -71,7 +71,7 @@ private fun NavBar(selected: Int, onSelect: (Int) -> Unit) {
     )
     Column {
         HorizontalDivider(color = RpmColors.Outline, thickness = 0.5.dp)
-        NavigationBar(containerColor = RpmColors.Surface, tonalElevation = 0.dp) {
+        NavigationBar(containerColor = RpmColors.BgElev, tonalElevation = 0.dp) {
             items.forEach { (icon, label, index) ->
                 NavigationBarItem(
                     selected = selected == index,
@@ -79,9 +79,9 @@ private fun NavBar(selected: Int, onSelect: (Int) -> Unit) {
                     icon = { Icon(icon, label) },
                     label = { Text(label) },
                     colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = Color.White,
+                        selectedIconColor = RpmColors.OnGold,
                         selectedTextColor = RpmColors.Text,
-                        indicatorColor = RpmColors.Violet.copy(alpha = 0.35f),
+                        indicatorColor = RpmColors.Gold,
                         unselectedIconColor = RpmColors.Muted,
                         unselectedTextColor = RpmColors.Muted,
                     ),
@@ -174,10 +174,10 @@ private fun PresenceTab(user: DiscordUser?) {
                     checked = showTime,
                     onCheckedChange = { showTime = it },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
-                        checkedTrackColor = RpmColors.Violet,
+                        checkedThumbColor = RpmColors.OnGold,
+                        checkedTrackColor = RpmColors.Gold,
                         uncheckedThumbColor = RpmColors.Muted,
-                        uncheckedTrackColor = RpmColors.SurfaceHigh,
+                        uncheckedTrackColor = RpmColors.GlassStrong,
                         uncheckedBorderColor = RpmColors.Outline,
                     ),
                 )
@@ -202,7 +202,7 @@ private fun TypeSelector(selected: Int, onSelect: (Int) -> Unit) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(RpmColors.SurfaceHigh)
+            .background(RpmColors.GlassStrong)
             .padding(4.dp),
     ) {
         TYPES.forEach { (value, label) ->
@@ -220,7 +220,7 @@ private fun TypeSelector(selected: Int, onSelect: (Int) -> Unit) {
                     label,
                     fontSize = 12.sp,
                     maxLines = 1,
-                    color = if (isSelected) Color.White else RpmColors.Muted,
+                    color = if (isSelected) RpmColors.OnGold else RpmColors.Muted,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                 )
             }
@@ -246,7 +246,7 @@ private fun AutoTab() {
             Modifier.size(84.dp).clip(CircleShape).background(RpmColors.Brand),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Rounded.Refresh, null, tint = Color.White, modifier = Modifier.size(40.dp))
+            Icon(Icons.Rounded.Refresh, null, tint = RpmColors.OnGold, modifier = Modifier.size(40.dp))
         }
         Text("Detecção automática", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(
@@ -254,7 +254,7 @@ private fun AutoTab() {
             color = RpmColors.Muted,
             textAlign = TextAlign.Center,
         )
-        StatusPill("Em breve", RpmColors.Cyan)
+        StatusPill("Em breve", RpmColors.GoldBright)
         Spacer(Modifier.height(8.dp))
         Upcoming("Qualquer app", "Nome e ícone do app que estiver aberto")
         Upcoming("Roblox", "Mostra o jogo em que você está, como no PC")
@@ -268,7 +268,7 @@ private fun Upcoming(title: String, subtitle: String) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(RpmColors.Surface)
+            .background(RpmColors.BgElev)
             .border(1.dp, RpmColors.Outline, RoundedCornerShape(18.dp))
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -298,7 +298,7 @@ private fun SettingsTab(user: DiscordUser?, onLogout: () -> Unit) {
 
         SectionCard("Conta") {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Avatar(user?.avatarUrl, 48.dp, ringColor = RpmColors.Surface)
+                Avatar(user?.avatarUrl, 48.dp, ringColor = RpmColors.BgElev)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(user?.displayName ?: "—", fontWeight = FontWeight.SemiBold)
@@ -328,7 +328,7 @@ private fun SettingsTab(user: DiscordUser?, onLogout: () -> Unit) {
 @Composable
 private fun InfoRow(icon: ImageVector, title: String, subtitle: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = RpmColors.Violet)
+        Icon(icon, null, tint = RpmColors.Gold)
         Spacer(Modifier.width(12.dp))
         Column {
             Text(title, fontWeight = FontWeight.SemiBold)
