@@ -88,15 +88,16 @@ fun PresetsScreen(title: String, groups: List<PresetGroup>, onBack: () -> Unit) 
                 erroImagem = e.message?.take(140)
             }
             preparando = false
-            if (active == chave) {
+            val botoes = Presets.botoes(preset, plataforma, steamId)
+            if (active == chave && (capa != null || botoes.isNotEmpty())) {
                 PresenceService.start(
                     context,
                     preset.toActivity().copy(
                         largeImage = capa,
                         largeText = preset.name,
-                        applicationId = if (capa != null) appIdUsado else null,
+                        applicationId = appIdUsado,
                         platform = nativa,
-                        buttons = Presets.botoes(preset, plataforma, steamId),
+                        buttons = botoes,
                     ),
                 )
             }

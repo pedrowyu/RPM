@@ -37,8 +37,9 @@ data class RpcActivity(
         }
         applicationId?.let { put("application_id", it) }
         platform?.let { put("platform", it) }
+        // Botões só valem com application_id; sem ele o Discord pode recusar a presença inteira.
         val validos = buttons.filter { it.first.isNotBlank() && it.second.startsWith("http") }.take(2)
-        if (validos.isNotEmpty()) {
+        if (validos.isNotEmpty() && applicationId != null) {
             put("buttons", JSONArray().apply { validos.forEach { put(it.first.take(32)) } })
             put("metadata", JSONObject().put("button_urls", JSONArray().apply { validos.forEach { put(it.second) } }))
         }
