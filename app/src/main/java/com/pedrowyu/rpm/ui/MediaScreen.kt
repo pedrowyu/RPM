@@ -1,6 +1,7 @@
 package com.pedrowyu.rpm.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -56,8 +57,9 @@ fun MediaScreen(title: String, listening: Boolean, onBack: () -> Unit) {
     LaunchedEffect(hasAccess) {
         if (!hasAccess) return@LaunchedEffect
         val reader = MediaReader(context)
+        val kind = if (listening) MediaReader.Kind.MUSIC else MediaReader.Kind.VIDEO
         while (true) {
-            now = reader.active()
+            now = reader.active(kind)
             diag = reader.diag
             kotlinx.coroutines.delay(2_000)
         }
@@ -134,6 +136,10 @@ fun MediaScreen(title: String, listening: Boolean, onBack: () -> Unit) {
                     }
                 }
 
+                if (listening) {
+                    NomeNaMusica()
+                }
+
                 if (!mediaOn) {
                     GradientButton(
                         if (listening) "Ligar música no perfil" else "Ligar vídeo no perfil",
@@ -152,6 +158,50 @@ fun MediaScreen(title: String, listening: Boolean, onBack: () -> Unit) {
             WarningCard("Funciona com qualquer app que mostre controles de mídia: Spotify, YouTube, YouTube Music, Netflix, navegador e outros.")
             Spacer(Modifier.height(16.dp))
         }
+    }
+}
+
+/** Escolha do que aparece como nome no Discord ("Ouvindo …"). */
+@Composable
+private fun NomeNaMusica() {
+    val context = LocalContext.current
+    val prefs = remember { com.pedrowyu.rpm.data.Prefs(context) }
+    var modo by remember { mutableIntStateOf(prefs.musicNameMode) }
+    val opcoes = listOf("App", "Artista", "Música")
+
+    SectionCard("O que aparece no seu status") {
+        Text(
+            when (modo) {
+                1 -> "Ouvindo [artista] · a música e o app aparecem embaixo."
+                2 -> "Ouvindo [música] · o artista e o app aparecem embaixo."
+                else -> "Ouvindo [app] · a música e o artista aparecem embaixo."
+            },
+            style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted,
+        )
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(RpmColors.GlassStrong).padding(4.dp),
+        ) {
+            opcoes.forEachIndexed { i, rotulo ->
+                val sel = i == modo
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .then(if (sel) Modifier.background(RpmColors.Brand) else Modifier)
+                        .clickable { modo = i; prefs.musicNameMode = i }
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        rotulo,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (sel) RpmColors.OnGold else RpmColors.Muted,
+                        fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
+                    )
+                }
+            }
+        }
+        Text("Muda na hora, mesmo com a música tocando.", style = MaterialTheme.typography.labelSmall, color = RpmColors.Muted)
     }
 }
 

@@ -26,17 +26,25 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.pedrowyu.rpm.data.AppDetector
 import com.pedrowyu.rpm.data.DiscordApi
-import com.pedrowyu.rpm.data.PlatformBadge
+import com.pedrowyu.rpm.data.GameArt
 import com.pedrowyu.rpm.data.Prefs
 import com.pedrowyu.rpm.data.Preset
 import com.pedrowyu.rpm.data.PresetGroup
-import com.pedrowyu.rpm.data.SteamArt
+import com.pedrowyu.rpm.data.Presets
 import com.pedrowyu.rpm.data.TokenStore
 import com.pedrowyu.rpm.service.PresenceService
 import com.pedrowyu.rpm.ui.theme.RpmColors
 import kotlinx.coroutines.launch
+
+/** Plataformas que o próprio Discord desenha ("Jogando no …" com a logo dele). */
+private fun codigoDiscord(plataforma: String): String? = when (plataforma) {
+    "Xbox" -> "xbox"
+    "PlayStation" -> "ps5"
+    else -> null
+}
 
 @Composable
 fun PresetsScreen(title: String, groups: List<PresetGroup>, onBack: () -> Unit) {
@@ -50,63 +58,45 @@ fun PresetsScreen(title: String, groups: List<PresetGroup>, onBack: () -> Unit) 
     var preparando by remember { mutableStateOf(false) }
     var erroImagem by remember { mutableStateOf<String?>(null) }
     var editando by remember { mutableStateOf<Preset?>(null) }
-    var editandoPlataforma by remember { mutableStateOf<String?>(null) }
-    var versao by remember { mutableIntStateOf(0) }   // força recarregar depois de trocar imagem
+    var versao by remember { mutableIntStateOf(0) }
 
-    /** Ativa o preset e, em seguida, acrescenta a imagem quando houver. */
-    /** Plataformas que o próprio Discord sabe desenhar ("Jogando no …" com a logo dele). */
-    fun codigoDiscord(plataforma: String): String? = when (plataforma) {
-        "Xbox" -> "xbox"
-        "PlayStation" -> "ps5"
-        else -> null
-    }
-
+    /** Ativa na hora só com o nome; capa e botões entram em seguida. */
     fun ativar(preset: Preset, plataforma: String) {
+        val chave = "$plataforma/${preset.name}"
         val nativa = codigoDiscord(plataforma)
-        active = preset.name
+        active = chave
         erroImagem = null
-        // Vai de imediato com o nome da plataforma; a imagem entra logo depois.
-        PresenceService.start(context, preset.toActivity().copy(smallText = plataforma, platform = nativa))
+        PresenceService.start(context, preset.toActivity().copy(platform = nativa))
+
         val token = TokenStore(context).get() ?: return
         scope.launch {
             preparando = true
-            var grande: String? = null
-            var pequena: String? = null
+            var capa: String? = null
             var appIdUsado: String? = null
+            val steamId = if (preset.steam) GameArt.steamAppId(preset.searchName) else null
             try {
                 val appId = DiscordApi.ensureAppId(token, prefs.appId).also { prefs.appId = it }
                 appIdUsado = appId
-
-                val url = prefs.presetImage(preset.name)
-                    ?: preset.imageUrl
-                    ?: SteamArt.headerUrl(preset.name)
-                val png = if (url == null) preset.packageName?.let { AppDetector(context).iconPng(it) } else null
-                grande = when {
-                    url != null -> DiscordApi.externalAsset(token, appId, url)
-                    png != null -> DiscordApi.imageRef(token, appId, png)
-                    else -> null
+                val url = prefs.presetImage(preset.name) ?: GameArt.discordCover(preset)
+                capa = if (url != null) {
+                    DiscordApi.externalAsset(token, appId, url)
+                } else {
+                    preset.packageName?.let { AppDetector(context).iconPng(it) }
+                        ?.let { DiscordApi.imageRef(token, appId, it) }
                 }
-                // Logo da plataforma: a do usuário, senão o emblema próprio do RPM.
-                val logo = prefs.platformImage(plataforma)
-                // No Xbox/PlayStation o Discord já põe a logo no cabeçalho; dispensa o selo.
-                if (nativa == null) pequena = runCatching {
-                    if (logo != null) DiscordApi.externalAsset(token, appId, logo)
-                    else PlatformBadge.png(plataforma)?.let { DiscordApi.imageRef(token, appId, it) }
-                }.getOrNull()
             } catch (e: Exception) {
                 erroImagem = e.message?.take(140)
             }
             preparando = false
-            if ((grande != null || pequena != null) && active == preset.name) {
+            if (active == chave) {
                 PresenceService.start(
                     context,
                     preset.toActivity().copy(
-                        largeImage = grande,
+                        largeImage = capa,
                         largeText = preset.name,
-                        smallImage = pequena,
-                        smallText = plataforma,
-                        applicationId = appIdUsado,
+                        applicationId = if (capa != null) appIdUsado else null,
                         platform = nativa,
+                        buttons = Presets.botoes(preset, plataforma, steamId),
                     ),
                 )
             }
@@ -115,28 +105,14 @@ fun PresetsScreen(title: String, groups: List<PresetGroup>, onBack: () -> Unit) 
 
     editando?.let { preset ->
         LinkDialog(
-            titulo = "Imagem de ${preset.name}",
-            descricao = "Cole o link de uma imagem (termina em .png ou .jpg). Deixe vazio para voltar ao padrão.",
+            titulo = "Capa de ${preset.name}",
+            descricao = "Cole o link de uma imagem (termina em .png ou .jpg). Deixe vazio para voltar à capa automática.",
             atual = prefs.presetImage(preset.name),
             onFechar = { editando = null },
             onSalvar = { link ->
                 prefs.setPresetImage(preset.name, link)
                 versao++
                 editando = null
-            },
-        )
-    }
-
-    editandoPlataforma?.let { plataforma ->
-        LinkDialog(
-            titulo = "Logo de $plataforma",
-            descricao = "Cole o link da logo desta plataforma. Ela aparece como ícone pequeno na presença de todos os jogos do grupo.",
-            atual = prefs.platformImage(plataforma),
-            onFechar = { editandoPlataforma = null },
-            onSalvar = { link ->
-                prefs.setPlatformImage(plataforma, link)
-                versao++
-                editandoPlataforma = null
             },
         )
     }
@@ -148,7 +124,7 @@ fun PresetsScreen(title: String, groups: List<PresetGroup>, onBack: () -> Unit) 
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Text(
-                "Toque para ativar. Toque na capa para trocar a imagem, ou no nome da plataforma para definir a logo dela.",
+                "Toque para ativar. Toque na capa para trocar a imagem. PlayStation e Xbox aparecem com a logo do próprio Discord.",
                 color = RpmColors.Muted, style = MaterialTheme.typography.bodyMedium,
             )
             if (running) {
@@ -157,30 +133,24 @@ fun PresetsScreen(title: String, groups: List<PresetGroup>, onBack: () -> Unit) 
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     StatusPill(
-                        if (preparando) "Preparando imagem…" else active?.let { "Ativo: $it" } ?: status,
+                        if (preparando) "Preparando capa…" else active?.substringAfter('/')?.let { "Ativo: $it" } ?: status,
                         RpmColors.Online,
                     )
                     GhostButton("Parar", { PresenceService.stop(context); active = null }, icon = Icons.Rounded.Close)
                 }
             }
             erroImagem?.let {
-                Text("Imagem: $it", color = RpmColors.Danger, style = MaterialTheme.typography.bodySmall)
+                Text("Capa: $it", color = RpmColors.Danger, style = MaterialTheme.typography.bodySmall)
             }
 
             groups.forEach { group ->
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    key(group.title, versao) {
-                        CabecalhoPlataforma(
-                            titulo = group.title,
-                            logo = prefs.platformImage(group.title),
-                            onTrocarLogo = { editandoPlataforma = group.title },
-                        )
-                    }
+                    SectionLabel(group.title)
                     group.presets.forEach { preset ->
-                        key(preset.name, versao) {
+                        key(group.title, preset.name, versao) {
                             PresetRow(
                                 preset = preset,
-                                isActive = active == preset.name,
+                                isActive = active == "${group.title}/${preset.name}",
                                 custom = prefs.presetImage(preset.name),
                                 onClick = { ativar(preset, group.title) },
                                 onTrocarImagem = { editando = preset },
@@ -204,20 +174,16 @@ private fun PresetRow(
 ) {
     val context = LocalContext.current
 
-    // Ícone do app, quando instalado no aparelho.
     val icone: ImageBitmap? = remember(preset.packageName) {
         preset.packageName?.let { pkg ->
             runCatching { context.packageManager.getApplicationIcon(pkg).toBitmap(96, 96).asImageBitmap() }.getOrNull()
         }
     }
-    // Capa da Steam, buscada pelo nome.
-    var steam by remember(preset.name) { mutableStateOf<String?>(null) }
-    LaunchedEffect(preset.name) {
-        if (custom == null && preset.imageUrl == null && icone == null) {
-            steam = SteamArt.headerUrl(preset.name)
-        }
+    var capa by remember(preset.name) { mutableStateOf<String?>(null) }
+    LaunchedEffect(preset.name, custom) {
+        if (custom == null) capa = GameArt.listCover(preset)
     }
-    val url = custom ?: preset.imageUrl ?: steam
+    val url = custom ?: capa
 
     Row(
         Modifier.fillMaxWidth().glass(16.dp).clickable(onClick = onClick).padding(12.dp),
@@ -232,7 +198,13 @@ private fun PresetRow(
             contentAlignment = Alignment.Center,
         ) {
             when {
-                url != null -> AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                url != null -> AsyncImage(
+                    model = ImageRequest.Builder(context).data(url)
+                        .addHeader("User-Agent", GameArt.UA).crossfade(true).build(),
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                )
                 icone != null -> Image(icone, null, Modifier.size(34.dp))
                 else -> Text(
                     preset.name.trim().firstOrNull()?.uppercase() ?: "?",
@@ -243,12 +215,7 @@ private fun PresetRow(
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(preset.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val verbo = when (preset.type) { 2 -> "Ouvindo"; 3 -> "Assistindo"; 5 -> "Competindo"; else -> "Jogando" }
-            Text(
-                preset.details ?: verbo,
-                style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
+            Text("Jogando", style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
         }
         if (isActive) {
             Box(Modifier.size(9.dp).clip(CircleShape).background(RpmColors.Online))
@@ -259,39 +226,7 @@ private fun PresetRow(
 }
 
 @Composable
-private fun CabecalhoPlataforma(titulo: String, logo: String?, onTrocarLogo: () -> Unit) {
-    val emblema: ImageBitmap? = remember(titulo) {
-        if (logo != null) null
-        else PlatformBadge.png(titulo, 96)?.let {
-            android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size).asImageBitmap()
-        }
-    }
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onTrocarLogo),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (logo != null) {
-            AsyncImage(
-                logo, null,
-                Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)),
-                contentScale = ContentScale.Fit,
-            )
-            Spacer(Modifier.width(8.dp))
-        } else if (emblema != null) {
-            Image(emblema, null, Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)))
-            Spacer(Modifier.width(8.dp))
-        }
-        SectionLabel(titulo)
-        Spacer(Modifier.width(8.dp))
-        Text(
-            if (logo == null) "trocar logo" else "trocar",
-            style = MaterialTheme.typography.labelSmall, color = RpmColors.Gold,
-        )
-    }
-}
-
-@Composable
-private fun LinkDialog(
+internal fun LinkDialog(
     titulo: String,
     descricao: String,
     atual: String?,

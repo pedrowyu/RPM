@@ -10,9 +10,9 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** Guarda o token cifrado com uma chave AES do Android Keystore (a chave nunca sai do aparelho). */
-class TokenStore(context: Context) {
-    private val prefs = context.getSharedPreferences("auth", Context.MODE_PRIVATE)
+/** Guarda um segredo (token do Discord, sessão do Roblox) cifrado com uma chave AES do Android Keystore (a chave nunca sai do aparelho). */
+class TokenStore(context: Context, arquivo: String = "auth") {
+    private val prefs = context.getSharedPreferences(arquivo, Context.MODE_PRIVATE)
 
     fun save(token: String) {
         val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key()) }

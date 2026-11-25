@@ -29,6 +29,16 @@ class Prefs(context: Context) {
         p.edit().apply { if (url.isNullOrBlank()) remove("plat_$platform") else putString("plat_$platform", url.trim()) }.apply()
     }
 
+    /** O que aparece como nome na Música: 0 = app, 1 = artista, 2 = música. */
+    var musicNameMode: Int
+        get() = p.getInt("music_name", 0)
+        set(v) = p.edit().putInt("music_name", v).apply()
+
+    /** Roblox: true mostra o jogo específico; false mostra só "Roblox". */
+    var robloxDetail: Boolean
+        get() = p.getBoolean("roblox_detail", true)
+        set(v) = p.edit().putBoolean("roblox_detail", v).apply()
+
     var selectedApps: Set<String>
         get() = p.getStringSet("auto_apps", emptySet())?.toSet() ?: emptySet()
         set(v) = p.edit().putStringSet("auto_apps", v).apply()
