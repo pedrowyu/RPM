@@ -19,6 +19,7 @@ import com.pedrowyu.rpm.data.AppDetector
 import com.pedrowyu.rpm.data.DiscordApi
 import com.pedrowyu.rpm.data.MediaReader
 import com.pedrowyu.rpm.data.Prefs
+import com.pedrowyu.rpm.data.RobloxApi
 import com.pedrowyu.rpm.data.TokenStore
 import com.pedrowyu.rpm.gateway.DiscordGateway
 import com.pedrowyu.rpm.gateway.RpcActivity
@@ -51,6 +52,8 @@ class PresenceService : Service() {
         val media: StateFlow<Boolean> = _media
         private val _imageError = MutableStateFlow<String?>(null)
         val imageError: StateFlow<String?> = _imageError
+        private val _roblox = MutableStateFlow(false)
+        val roblox: StateFlow<Boolean> = _roblox
 
         private const val CHANNEL = "presence"
         private const val NOTIF_ID = 1
@@ -69,11 +72,19 @@ class PresenceService : Service() {
                 .putExtra("smallText", a.smallText)
                 .putExtra("appId", a.applicationId)
                 .putExtra("platform", a.platform)
+                .putExtra("btnLabels", a.buttons.map { it.first }.toTypedArray())
+                .putExtra("btnUrls", a.buttons.map { it.second }.toTypedArray())
             ContextCompat.startForegroundService(context, intent)
         }
 
         fun startAuto(context: Context) {
             val intent = Intent(context, PresenceService::class.java).putExtra("auto", true)
+            ContextCompat.startForegroundService(context, intent)
+        }
+
+        /** Espelha o jogo do Roblox em que a conta vinculada está. */
+        fun startRoblox(context: Context) {
+            val intent = Intent(context, PresenceService::class.java).putExtra("roblox", true)
             ContextCompat.startForegroundService(context, intent)
         }
 
@@ -122,11 +133,14 @@ class PresenceService : Service() {
 
         val isAuto = intent?.getBooleanExtra("auto", false) ?: false
         val isMedia = intent?.getBooleanExtra("media", false) ?: false
+        val isRoblox = intent?.getBooleanExtra("roblox", false) ?: false
         _auto.value = isAuto
         _media.value = isMedia
+        _roblox.value = isRoblox
         autoJob?.cancel()
         when {
             isAuto -> startAutoLoop(gw)
+            isRoblox -> startRobloxLoop(gw)
             isMedia -> startMediaLoop(gw, intent?.getBooleanExtra("listening", true) ?: true)
             else -> {
                 _detected.value = null
@@ -196,64 +210,189 @@ class PresenceService : Service() {
         val reader = MediaReader(this)
         val token = TokenStore(this).get()
         val prefs = Prefs(this)
+        val kind = if (listening) MediaReader.Kind.MUSIC else MediaReader.Kind.VIDEO
 
         autoJob = scope.launch {
             var lastKey: String? = null
+            var sentStart = 0L
             var artTrack: String? = null
             var artMp: String? = null
             var appId: String? = null
 
             while (isActive) {
-                val m = reader.active()
+                val m = reader.active(kind)
                 if (m == null) {
                     if (lastKey != null) {
                         lastKey = null
                         _detected.value = null
                         gw.setPresence(null)
                     }
-                    delay(5_000)
+                    delay(4_000)
                     continue
                 }
 
-                // Envia a capa uma vez por faixa, não a cada checagem.
-                // Capa do álbum / thumbnail do vídeo: vira asset do aplicativo.
-                if (token != null && m.art != null && m.trackKey != artTrack) {
+                // Capa / thumbnail: uma vez por faixa. Primeiro o link que o próprio
+                // app fornece; senão a imagem, hospedada pelo CDN do Discord.
+                if (token != null && m.trackKey != artTrack && (m.artUrl != null || m.art != null)) {
                     artTrack = m.trackKey
-                    val anterior = artMp
                     artMp = try {
                         if (appId == null) appId = DiscordApi.ensureAppId(token, prefs.appId).also { prefs.appId = it }
-                        DiscordApi.imageRef(token, appId!!, with(MediaReader) { m.art.toPng() })
-                            .also { _imageError.value = null }
+                        val url = m.artUrl
+                        (if (url != null) runCatching { DiscordApi.externalAsset(token, appId!!, url) }.getOrNull() else null)
+                            ?: m.art?.let { DiscordApi.imageRef(token, appId!!, with(MediaReader) { it.toPng() }) }
                     } catch (e: Exception) {
                         _imageError.value = e.message?.take(120)
                         null
                     }
-                    if (anterior != null && artMp != null && anterior.all { it.isDigit() }) {
-                        appId?.let { DiscordApi.deleteAppAsset(token, it, anterior) }
-                    }
+                    if (artMp != null) _imageError.value = null
                 }
 
-                val key = "${m.trackKey}|${m.playing}"
-                if (key != lastKey) {
+                // Reenvia quando muda a faixa, o play/pause, a opção de nome, a capa
+                // ou quando a pessoa pula para outro ponto (barra fora de sincronia).
+                val mode = if (listening) prefs.musicNameMode else -1
+                val now = System.currentTimeMillis()
+                val pulou = m.playing && lastKey != null && kotlin.math.abs((now - sentStart) - m.positionMs) > 4_000
+                val key = "${m.trackKey}|${m.playing}|$mode|$artMp"
+                if (key != lastKey || pulou) {
                     lastKey = key
                     _detected.value = m.title
-                    val start = System.currentTimeMillis() - m.positionMs
+                    val start = now - m.positionMs
+                    sentStart = start
                     val end = if (m.playing && m.durationMs > 0) start + m.durationMs else null
+
+                    val app = m.appLabel
+                    val (nome, detalhes, estado) = if (!listening) {
+                        Triple(app, m.title, m.artist)
+                    } else when (mode) {
+                        1 -> Triple(m.artist ?: app, m.title, "no $app")
+                        2 -> Triple(m.title, m.artist ?: app, "no $app")
+                        else -> Triple(app, m.title, m.artist)
+                    }
+
                     gw.setPresence(
                         RpcActivity(
-                            name = m.appLabel,
+                            name = nome,
                             type = if (listening) 2 else 3,
-                            details = m.title,
-                            state = m.artist ?: if (m.playing) null else "Pausado",
+                            details = detalhes,
+                            state = if (m.playing) estado else "Pausado",
                             startTimestamp = if (m.playing) start else null,
                             endTimestamp = end,
                             largeImage = artMp,
-                            largeText = m.album ?: m.appLabel,
+                            largeText = m.album ?: app,
                             applicationId = if (artMp != null) appId else null,
                         )
                     )
                 }
-                delay(5_000)
+                delay(4_000)
+            }
+        }
+    }
+
+    /**
+     * Roblox: com detalhe ligado mostra o jogo (capa, criador, botões de entrar e
+     * ver a página e o ícone do Roblox embaixo); desligado mostra só "Roblox".
+     */
+    private fun startRobloxLoop(gw: DiscordGateway) {
+        val prefs = Prefs(this)
+        val token = TokenStore(this).get()
+        val cookie = RobloxApi.store(this).get()
+        val detector = AppDetector(this)
+
+        autoJob = scope.launch {
+            if (cookie == null) {
+                _detected.value = "Conecte sua conta Roblox"
+                return@launch
+            }
+            val usuario = try {
+                RobloxApi.eu(cookie)
+            } catch (e: Exception) {
+                _detected.value = e.message
+                return@launch
+            }
+
+            var appId: String? = null
+            var iconeRoblox: String? = null
+            val capas = mutableMapOf<Long, String?>()
+            var lastKey: String? = null
+            var desde = 0L
+
+            suspend fun garantirAppId(): String? {
+                if (token == null) return null
+                if (appId == null) appId = runCatching {
+                    DiscordApi.ensureAppId(token, prefs.appId).also { prefs.appId = it }
+                }.getOrNull()
+                return appId
+            }
+
+            while (isActive) {
+                val pres = runCatching { RobloxApi.presenca(cookie, usuario.id) }
+                    .onFailure { _detected.value = it.message }
+                    .getOrNull()
+
+                if (pres == null || !pres.emJogo) {
+                    if (pres != null) _detected.value = "Fora de um jogo"
+                    if (lastKey != null) { lastKey = null; gw.setPresence(null) }
+                    delay(15_000)
+                    continue
+                }
+
+                val detalhe = prefs.robloxDetail
+                val universo = pres.universeId ?: pres.placeId?.let { RobloxApi.universoDoLugar(it) }
+                val jogo = if (detalhe && universo != null) RobloxApi.jogo(universo) else null
+
+                val key = "$detalhe|${pres.placeId}|${pres.serverId}"
+                if (key != lastKey) {
+                    if (lastKey == null || !lastKey!!.startsWith("$detalhe|${pres.placeId}|")) {
+                        desde = System.currentTimeMillis()
+                    }
+                    lastKey = key
+
+                    val id = garantirAppId()
+                    // Ícone do app Roblox instalado (sem desenhar logo de marca).
+                    if (iconeRoblox == null && token != null && id != null) {
+                        iconeRoblox = runCatching {
+                            detector.iconPng("com.roblox.client")?.let { DiscordApi.imageRef(token, id, it) }
+                        }.getOrNull()
+                    }
+                    // Capa do jogo, uma vez por jogo.
+                    val capa = if (jogo?.icone != null && universo != null && token != null && id != null) {
+                        capas.getOrPut(universo) {
+                            runCatching { DiscordApi.externalAsset(token, id, jogo.icone) }.getOrNull()
+                        }
+                    } else null
+
+                    val activity = if (jogo != null && pres.placeId != null) {
+                        _detected.value = jogo.nome
+                        RpcActivity(
+                            name = jogo.nome,
+                            type = 0,
+                            details = jogo.criador?.let { "por $it" },
+                            state = "No Roblox",
+                            startTimestamp = desde,
+                            largeImage = capa ?: iconeRoblox,
+                            largeText = jogo.nome,
+                            smallImage = if (capa != null) iconeRoblox else null,
+                            smallText = "Roblox",
+                            applicationId = if (capa != null || iconeRoblox != null) id else null,
+                            buttons = listOf(
+                                "Entrar no jogo" to RobloxApi.linkEntrar(pres.placeId, pres.serverId),
+                                "Página do jogo" to RobloxApi.linkPagina(pres.placeId),
+                            ),
+                        )
+                    } else {
+                        _detected.value = "Roblox"
+                        RpcActivity(
+                            name = "Roblox",
+                            type = 0,
+                            startTimestamp = desde,
+                            largeImage = iconeRoblox,
+                            largeText = "Roblox",
+                            applicationId = if (iconeRoblox != null) id else null,
+                        )
+                    }
+                    gw.setPresence(activity)
+                }
+                delay(15_000)
             }
         }
     }
@@ -268,6 +407,7 @@ class PresenceService : Service() {
         _media.value = false
         _detected.value = null
         _imageError.value = null
+        _roblox.value = false
         if (!fatal) _status.value = "Desligado"
         super.onDestroy()
     }
@@ -313,6 +453,11 @@ class PresenceService : Service() {
             smallText = getStringExtra("smallText"),
             applicationId = getStringExtra("appId"),
             platform = getStringExtra("platform"),
+            buttons = run {
+                val l = getStringArrayExtra("btnLabels") ?: emptyArray()
+                val u = getStringArrayExtra("btnUrls") ?: emptyArray()
+                l.zip(u).toList()
+            },
         )
     }
 }

@@ -21,6 +21,8 @@ data class RpcActivity(
     val applicationId: String? = null,
     /** "xbox" ou "ps5": o Discord mostra "Jogando no Xbox/PlayStation" com a logo dele. */
     val platform: String? = null,
+    /** Até 2 botões: (texto, link https). */
+    val buttons: List<Pair<String, String>> = emptyList(),
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("name", name)
@@ -35,6 +37,11 @@ data class RpcActivity(
         }
         applicationId?.let { put("application_id", it) }
         platform?.let { put("platform", it) }
+        val validos = buttons.filter { it.first.isNotBlank() && it.second.startsWith("http") }.take(2)
+        if (validos.isNotEmpty()) {
+            put("buttons", JSONArray().apply { validos.forEach { put(it.first.take(32)) } })
+            put("metadata", JSONObject().put("button_urls", JSONArray().apply { validos.forEach { put(it.second) } }))
+        }
         val assets = JSONObject()
         largeImage?.let { assets.put("large_image", it) }
         largeText?.let { assets.put("large_text", it) }

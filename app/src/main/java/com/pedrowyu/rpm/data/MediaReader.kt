@@ -4,9 +4,12 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.MediaMetadata
+import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.net.Uri
 import android.provider.Settings
 import com.pedrowyu.rpm.service.RpmNotificationListener
 import java.io.ByteArrayOutputStream
@@ -16,6 +19,9 @@ import java.io.ByteArrayOutputStream
  * usando as sessões de mídia do Android.
  */
 class MediaReader(private val context: Context) {
+
+    /** Que tipo de app a tela quer: Músicas, Vídeos ou qualquer um. */
+    enum class Kind { ANY, MUSIC, VIDEO }
 
     data class Playing(
         val pkg: String,
@@ -27,6 +33,8 @@ class MediaReader(private val context: Context) {
         val positionMs: Long,
         val playing: Boolean,
         val art: Bitmap?,
+        /** Link https da capa, quando o app fornece um (mais rápido e confiável que o bitmap). */
+        val artUrl: String?,
     ) {
         /** Identifica a faixa (sem o tempo), para saber quando mudou de verdade. */
         val trackKey: String get() = "$pkg|$title|$artist"
@@ -38,56 +46,113 @@ class MediaReader(private val context: Context) {
     var diag: String = "ainda não verificado"
         private set
 
-    fun active(): Playing? {
-      return try {
-        val msm = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
-        val component = ComponentName(context, RpmNotificationListener::class.java)
-        val controllers = msm.getActiveSessions(component)
-        if (controllers.isEmpty()) {
-            diag = "nenhuma sessão de mídia ativa"
-            return null
-        }
+    fun active(kind: Kind = Kind.ANY): Playing? {
+        return try {
+            val msm = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
+            val component = ComponentName(context, RpmNotificationListener::class.java)
+            val todas = msm.getActiveSessions(component)
+            if (todas.isEmpty()) {
+                diag = "nenhuma sessão de mídia ativa"
+                return null
+            }
+            val controllers = todas.filter { aceita(it.packageName, kind) }
+            if (controllers.isEmpty()) {
+                diag = when (kind) {
+                    Kind.MUSIC -> "tocando só app de vídeo (${todas.first().packageName})"
+                    Kind.VIDEO -> "tocando só app de música (${todas.first().packageName})"
+                    Kind.ANY -> "nenhuma sessão compatível"
+                }
+                return null
+            }
 
-        // Prefere a sessão que está realmente tocando.
-        val c = controllers.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
-            ?: controllers.first()
+            // Prefere a sessão que está realmente tocando.
+            val c = controllers.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+                ?: controllers.first()
 
-        val md = c.metadata
-        if (md == null) {
-            diag = "${c.packageName}: sem metadados"
-            return null
-        }
-        val title = md.getString(MediaMetadata.METADATA_KEY_TITLE)
-            ?: md.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
-        if (title == null) {
-            diag = "${c.packageName}: sem título"
-            return null
-        }
+            val md = c.metadata
+            if (md == null) {
+                diag = "${c.packageName}: sem metadados"
+                return null
+            }
+            val title = md.getString(MediaMetadata.METADATA_KEY_TITLE)
+                ?: md.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
+            if (title == null) {
+                diag = "${c.packageName}: sem título"
+                return null
+            }
 
-        val state = c.playbackState
-        diag = "${controllers.size} sessão(ões)"
-        Playing(
-            pkg = c.packageName,
-            appLabel = label(c.packageName),
-            title = title,
-            artist = md.getString(MediaMetadata.METADATA_KEY_ARTIST)
-                ?: md.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
-                ?: md.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE),
-            album = md.getString(MediaMetadata.METADATA_KEY_ALBUM),
-            durationMs = md.getLong(MediaMetadata.METADATA_KEY_DURATION).coerceAtLeast(0),
-            positionMs = (state?.position ?: 0L).coerceAtLeast(0),
-            playing = state?.state == PlaybackState.STATE_PLAYING,
-            art = md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
-                ?: md.getBitmap(MediaMetadata.METADATA_KEY_ART)
-                ?: md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON),
-        )
-      } catch (e: SecurityException) {
-        diag = "sem permissão de notificações"
-        null
-      } catch (e: Exception) {
-        diag = "erro: ${e.javaClass.simpleName}"
-        null
-      }
+            val state = c.playbackState
+            val (bitmap, url) = capa(md)
+            diag = "${controllers.size} sessão(ões) · capa: " + when {
+                url != null -> "link"
+                bitmap != null -> "imagem"
+                else -> "nenhuma"
+            }
+            Playing(
+                pkg = c.packageName,
+                appLabel = label(c.packageName),
+                title = title,
+                artist = md.getString(MediaMetadata.METADATA_KEY_ARTIST)
+                    ?: md.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
+                    ?: md.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE),
+                album = md.getString(MediaMetadata.METADATA_KEY_ALBUM),
+                durationMs = md.getLong(MediaMetadata.METADATA_KEY_DURATION).coerceAtLeast(0),
+                positionMs = posicaoAtual(state),
+                playing = state?.state == PlaybackState.STATE_PLAYING,
+                art = bitmap,
+                artUrl = url,
+            )
+        } catch (e: SecurityException) {
+            diag = "sem permissão de notificações"
+            null
+        } catch (e: Exception) {
+            diag = "erro: ${e.javaClass.simpleName}"
+            null
+        }
+    }
+
+    /**
+     * Cada app entrega a capa de um jeito: uns mandam a imagem pronta, outros só um
+     * endereço (https ou content://). Antes só a imagem pronta era lida, e por isso
+     * alguns apps ficavam sem capa.
+     */
+    private fun capa(md: MediaMetadata): Pair<Bitmap?, String?> {
+        val uris = listOf(
+            MediaMetadata.METADATA_KEY_ALBUM_ART_URI,
+            MediaMetadata.METADATA_KEY_ART_URI,
+            MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI,
+        ).mapNotNull { md.getString(it)?.ifBlank { null } }
+
+        val https = uris.firstOrNull { it.startsWith("https://") || it.startsWith("http://") }
+
+        val bitmap = md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+            ?: md.getBitmap(MediaMetadata.METADATA_KEY_ART)
+            ?: md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+            ?: uris.firstOrNull { it.startsWith("content://") || it.startsWith("android.resource://") || it.startsWith("file://") }
+                ?.let { carregar(it) }
+
+        return bitmap to https
+    }
+
+    private fun carregar(uri: String): Bitmap? = runCatching {
+        context.contentResolver.openInputStream(Uri.parse(uri))?.use { BitmapFactory.decodeStream(it) }
+    }.getOrNull()
+
+    /** A posição informada fica velha; corrige pelo tempo desde a última atualização. */
+    private fun posicaoAtual(state: PlaybackState?): Long {
+        if (state == null) return 0
+        var pos = state.position
+        if (state.state == PlaybackState.STATE_PLAYING && state.lastPositionUpdateTime > 0) {
+            val decorrido = android.os.SystemClock.elapsedRealtime() - state.lastPositionUpdateTime
+            pos += (decorrido * state.playbackSpeed).toLong()
+        }
+        return pos.coerceAtLeast(0)
+    }
+
+    private fun aceita(pkg: String, kind: Kind): Boolean = when (kind) {
+        Kind.ANY -> true
+        Kind.VIDEO -> ehVideo(pkg)
+        Kind.MUSIC -> !ehVideo(pkg)
     }
 
     private fun label(pkg: String): String = runCatching {
@@ -95,6 +160,22 @@ class MediaReader(private val context: Context) {
     }.getOrDefault(pkg.substringAfterLast('.').replaceFirstChar { it.uppercase() })
 
     companion object {
+        /** Apps de vídeo e navegadores. Todo o resto é tratado como música. */
+        private val VIDEO = setOf(
+            "com.google.android.youtube", "app.revanced.android.youtube", "app.rvx.android.youtube",
+            "com.google.android.apps.youtube.kids", "com.netflix.mediaclient", "tv.twitch.android.app",
+            "com.amazon.avod.thirdpartyclient", "com.crunchyroll.crunchyroid", "com.disney.disneyplus",
+            "com.hbo.hbonow", "com.wbd.stream", "com.globo.globotv", "br.com.globo.globoplay",
+            "com.kick.mobile", "com.vimeo.android.videoapp", "org.videolan.vlc", "com.mxtech.videoplayer.ad",
+            "com.zhiliaoapp.musically", "com.ss.android.ugc.trill", "com.instagram.android",
+            "com.android.chrome", "org.mozilla.firefox", "com.opera.browser", "com.brave.browser",
+            "com.sec.android.app.sbrowser", "com.microsoft.emmx", "com.plexapp.android",
+            "com.funimation.FunimationNow", "com.hidive.hidiveapp",
+        )
+
+        fun ehVideo(pkg: String): Boolean =
+            pkg in VIDEO || pkg.contains("youtube") && !pkg.contains("music") || pkg.contains("browser")
+
         /** O acesso a notificações é o que libera as sessões de mídia. */
         fun hasAccess(context: Context): Boolean {
             val flat = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")

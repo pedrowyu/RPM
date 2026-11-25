@@ -53,9 +53,9 @@ fun HomeScreen(user: DiscordUser?, onLogout: () -> Unit) {
         when (route) {
             Route.Home -> FuncoesGrid(user, go = { route = it })
             Route.Custom -> CustomRpcScreen(user) { route = Route.Home }
-            Route.AppRpm -> PresetsScreen("App RPM", Presets.appRpm) { route = Route.Home }
-            Route.Media -> MediaScreen("Mídia", listening = false) { route = Route.Home }
-            Route.Music -> MediaScreen("Música", listening = true) { route = Route.Home }
+            Route.AppRpm -> PresetsScreen("Presets RPM", Presets.appRpm) { route = Route.Home }
+            Route.Media -> MediaScreen("Vídeos", listening = false) { route = Route.Home }
+            Route.Music -> MediaScreen("Músicas", listening = true) { route = Route.Home }
             Route.Roblox -> RobloxScreen { route = Route.Home }
             Route.Auto -> AutoScreen { route = Route.Home }
             Route.Settings -> SettingsScreen(user, onLogout) { route = Route.Home }
@@ -89,9 +89,9 @@ private fun FuncoesGrid(user: DiscordUser?, go: (Route) -> Unit) {
                 listOf(
                     FuncItem(Icons.Filled.Edit, "Custom RPC", "Você cria do zero", Route.Custom),
                     FuncItem(Icons.Rounded.AutoMode, "Detecção automática", if (auto) "Ligado" else "Captura o app aberto", Route.Auto, active = auto),
-                    FuncItem(Icons.Rounded.SportsEsports, "App RPM", "Presets de jogos", Route.AppRpm),
-                    FuncItem(Icons.Rounded.PlayCircle, "Mídia", "Vídeo que você assiste", Route.Media),
-                    FuncItem(Icons.Rounded.MusicNote, "Música", "Música que você ouve", Route.Music),
+                    FuncItem(Icons.Rounded.SportsEsports, "Presets RPM", "Jogos prontos com capa", Route.AppRpm),
+                    FuncItem(Icons.Rounded.PlayCircle, "Vídeos", "YouTube, séries, lives", Route.Media),
+                    FuncItem(Icons.Rounded.MusicNote, "Músicas", "O que você está ouvindo", Route.Music),
                     FuncItem(Icons.Rounded.Apps, "Roblox", "Mostre seu jogo", Route.Roblox),
                 ),
                 go,
@@ -196,7 +196,7 @@ private fun SettingsScreen(user: DiscordUser?, onLogout: () -> Unit, onBack: () 
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text("RPM · Rich Presence Mobile", fontWeight = FontWeight.SemiBold)
-                        Text("Versão 0.9.1", style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
+                        Text("Versão 0.10.0", style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
                     }
                 }
             }

@@ -311,14 +311,17 @@ object DiscordApi {
     suspend fun imageRef(token: String, appId: String, bytes: ByteArray): String {
         val falhas = mutableListOf<String>()
 
-        runCatching { uploadAppAsset(token, appId, bytes) }
-            .onSuccess { return it }
-            .onFailure { falhas += "asset(${it.message?.take(50)})" }
-
+        // 1) CDN do Discord + proxy: aparece na hora, como os links.
         runCatching { externalAsset(token, appId, appIconUrl(token, appId, bytes)) }
             .onSuccess { return it }
             .onFailure { falhas += "cdn(${it.message?.take(50)})" }
 
+        // 2) Asset do aplicativo: funciona, mas o Discord demora a liberar (mostra "?").
+        runCatching { uploadAppAsset(token, appId, bytes) }
+            .onSuccess { return it }
+            .onFailure { falhas += "asset(${it.message?.take(50)})" }
+
+        // 3) Host externo + proxy.
         runCatching { externalAsset(token, appId, uploadImage(bytes, "image.png")) }
             .onSuccess { return it }
             .onFailure { falhas += "host(${it.message?.take(50)})" }
