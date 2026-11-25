@@ -15,6 +15,13 @@ class Prefs(context: Context) {
      * Apps escolhidos para a detecção automática.
      * Conjunto vazio = qualquer app que for aberto.
      */
+    /** Imagem escolhida pelo usuário para um preset (link). */
+    fun presetImage(name: String): String? = p.getString("img_$name", null)?.ifBlank { null }
+
+    fun setPresetImage(name: String, url: String?) {
+        p.edit().apply { if (url.isNullOrBlank()) remove("img_$name") else putString("img_$name", url.trim()) }.apply()
+    }
+
     var selectedApps: Set<String>
         get() = p.getStringSet("auto_apps", emptySet())?.toSet() ?: emptySet()
         set(v) = p.edit().putStringSet("auto_apps", v).apply()
