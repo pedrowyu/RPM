@@ -72,7 +72,7 @@ fun AutoScreen(onBack: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(9.dp).clip(CircleShape).background(if (auto) RpmColors.Online else RpmColors.Muted))
                         Spacer(Modifier.width(10.dp))
-                        Text(if (auto) (detected?.let { "Mostrando: $it" } ?: status) : "Detecção desligada")
+                        Text(if (auto) (detected?.let { "Mostrando: $it" } ?: status) else "Detecção desligada")
                     }
                     if (!auto) {
                         GradientButton("Ligar detecção", { PresenceService.startAuto(context) }, Modifier.fillMaxWidth(), icon = Icons.Rounded.PlayArrow)
