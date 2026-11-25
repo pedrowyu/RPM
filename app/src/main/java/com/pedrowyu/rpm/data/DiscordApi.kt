@@ -132,19 +132,50 @@ object DiscordApi {
         }
     }
 
-    /** Envia uma imagem anônima para o catbox.moe e devolve a URL direta. */
+    /**
+     * Hospeda a imagem publicamente para o proxy do Discord poder buscá-la.
+     * Tenta o catbox e, se ele recusar, cai no 0x0.st.
+     * O User-Agent de navegador é necessário: sem ele o catbox responde "Invalid uploader".
+     */
     suspend fun uploadImage(bytes: ByteArray, fileName: String): String = withContext(Dispatchers.IO) {
+        val falhas = mutableListOf<String>()
+        uploadCatbox(bytes, fileName).onSuccess { return@withContext it }.onFailure { falhas += it.message.orEmpty() }
+        upload0x0(bytes, fileName).onSuccess { return@withContext it }.onFailure { falhas += it.message.orEmpty() }
+        error(falhas.joinToString(" | ").take(140))
+    }
+
+    private fun uploadCatbox(bytes: ByteArray, fileName: String): Result<String> = runCatching {
         val body = okhttp3.MultipartBody.Builder().setType(okhttp3.MultipartBody.FORM)
             .addFormDataPart("reqtype", "fileupload")
-            .addFormDataPart(
-                "fileToUpload", fileName,
-                bytes.toRequestBody("application/octet-stream".toMediaType()),
-            )
+            .addFormDataPart("userhash", "")
+            .addFormDataPart("fileToUpload", fileName, bytes.toRequestBody("image/png".toMediaType()))
             .build()
-        val request = Request.Builder().url("https://catbox.moe/user/api.php").post(body).build()
+        val request = Request.Builder()
+            .url("https://catbox.moe/user/api.php")
+            .header("User-Agent", UA)
+            .header("Referer", "https://catbox.moe/")
+            .header("Origin", "https://catbox.moe")
+            .post(body)
+            .build()
         client.newCall(request).execute().use { r ->
             val url = r.body?.string()?.trim().orEmpty()
-            check(r.isSuccessful && url.startsWith("http")) { "catbox HTTP ${r.code}: ${url.take(90)}" }
+            check(r.isSuccessful && url.startsWith("http")) { "catbox ${r.code}: ${url.take(60)}" }
+            url
+        }
+    }
+
+    private fun upload0x0(bytes: ByteArray, fileName: String): Result<String> = runCatching {
+        val body = okhttp3.MultipartBody.Builder().setType(okhttp3.MultipartBody.FORM)
+            .addFormDataPart("file", fileName, bytes.toRequestBody("image/png".toMediaType()))
+            .build()
+        val request = Request.Builder()
+            .url("https://0x0.st")
+            .header("User-Agent", "curl/8.5.0")
+            .post(body)
+            .build()
+        client.newCall(request).execute().use { r ->
+            val url = r.body?.string()?.trim().orEmpty()
+            check(r.isSuccessful && url.startsWith("http")) { "0x0 ${r.code}: ${url.take(60)}" }
             url
         }
     }
