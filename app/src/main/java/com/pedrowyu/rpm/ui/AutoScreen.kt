@@ -31,6 +31,7 @@ fun AutoScreen(onBack: () -> Unit) {
     val auto by PresenceService.auto.collectAsState()
     val detected by PresenceService.detected.collectAsState()
     val status by PresenceService.status.collectAsState()
+    val imageError by PresenceService.imageError.collectAsState()
 
     // Reavalia a permissão ao voltar das Configurações do Android.
     var showPicker by remember { mutableStateOf(false) }
@@ -80,6 +81,9 @@ fun AutoScreen(onBack: () -> Unit) {
                         Box(Modifier.size(9.dp).clip(CircleShape).background(if (auto) RpmColors.Online else RpmColors.Muted))
                         Spacer(Modifier.width(10.dp))
                         Text(if (auto) (detected?.let { "Mostrando: $it" } ?: status) else "Detecção desligada")
+                    }
+                    imageError?.let {
+                        Text("Ícone: $it", color = RpmColors.Danger, style = MaterialTheme.typography.bodySmall)
                     }
                     if (!auto) {
                         GradientButton("Ligar detecção", { PresenceService.startAuto(context) }, Modifier.fillMaxWidth(), icon = Icons.Rounded.PlayArrow)

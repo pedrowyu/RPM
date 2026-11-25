@@ -85,9 +85,9 @@ fun CustomRpcScreen(user: DiscordUser?, onBack: () -> Unit) {
                     val bytes = context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
                     img.preview = uri.toString()
                     img.step = "2/3 enviando ${bytes.size / 1024}KB…"
-                    val assetId = DiscordApi.uploadAppAsset(token, appId, bytes)
-                    img.mp = assetId
-                    img.step = "3/3 asset=$assetId"
+                    val ref = DiscordApi.imageRef(token, appId, bytes)
+                    img.mp = ref
+                    img.step = "3/3 ${ref.take(46)}"
                 } else if (!link.isNullOrBlank()) {
                     stage = "proxy do Discord"
                     img.preview = link

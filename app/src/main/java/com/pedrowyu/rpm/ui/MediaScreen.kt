@@ -38,6 +38,7 @@ fun MediaScreen(title: String, listening: Boolean, onBack: () -> Unit) {
     val mediaOn by PresenceService.media.collectAsState()
     val detected by PresenceService.detected.collectAsState()
     val status by PresenceService.status.collectAsState()
+    val imageError by PresenceService.imageError.collectAsState()
 
     var hasAccess by remember { mutableStateOf(MediaReader.hasAccess(context)) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -138,6 +139,9 @@ fun MediaScreen(title: String, listening: Boolean, onBack: () -> Unit) {
                     )
                 } else {
                     StatusPill(detected?.let { "No perfil: $it" } ?: status, RpmColors.Online)
+                    imageError?.let {
+                        Text("Capa: $it", color = RpmColors.Danger, style = MaterialTheme.typography.bodySmall)
+                    }
                     GhostButton("Desligar", { PresenceService.stop(context) }, Modifier.fillMaxWidth(), icon = Icons.Rounded.Close)
                 }
             }

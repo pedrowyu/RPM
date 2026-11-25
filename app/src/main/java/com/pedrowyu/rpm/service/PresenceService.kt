@@ -49,6 +49,8 @@ class PresenceService : Service() {
         val detected: StateFlow<String?> = _detected
         private val _media = MutableStateFlow(false)
         val media: StateFlow<Boolean> = _media
+        private val _imageError = MutableStateFlow<String?>(null)
+        val imageError: StateFlow<String?> = _imageError
 
         private const val CHANNEL = "presence"
         private const val NOTIF_ID = 1
@@ -153,12 +155,18 @@ class PresenceService : Service() {
                     if (label != null && fg != null) {
                         // Usa o ícone do próprio app como imagem da presença.
                         val anterior = iconAsset
-                        iconAsset = if (token != null) runCatching {
+                        iconAsset = if (token != null) try {
                             if (appId == null) appId = DiscordApi.ensureAppId(token, prefs.appId).also { prefs.appId = it }
-                            val png = detector.iconPng(fg.packageName) ?: return@runCatching null
-                            DiscordApi.uploadAppAsset(token, appId!!, png)
-                        }.getOrNull() else null
-                        if (anterior != null) appId?.let { DiscordApi.deleteAppAsset(token!!, it, anterior) }
+                            val png = detector.iconPng(fg.packageName)
+                            if (png == null) null else DiscordApi.imageRef(token, appId!!, png)
+                                .also { _imageError.value = null }
+                        } catch (e: Exception) {
+                            _imageError.value = e.message?.take(120)
+                            null
+                        } else null
+                        if (anterior != null && anterior.all { it.isDigit() }) {
+                            appId?.let { DiscordApi.deleteAppAsset(token!!, it, anterior) }
+                        }
 
                         gw.setPresence(
                             RpcActivity(
@@ -211,11 +219,15 @@ class PresenceService : Service() {
                 if (token != null && m.art != null && m.trackKey != artTrack) {
                     artTrack = m.trackKey
                     val anterior = artMp
-                    artMp = runCatching {
+                    artMp = try {
                         if (appId == null) appId = DiscordApi.ensureAppId(token, prefs.appId).also { prefs.appId = it }
-                        DiscordApi.uploadAppAsset(token, appId!!, with(MediaReader) { m.art.toPng() })
-                    }.getOrNull()
-                    if (anterior != null && artMp != null) {
+                        DiscordApi.imageRef(token, appId!!, with(MediaReader) { m.art.toPng() })
+                            .also { _imageError.value = null }
+                    } catch (e: Exception) {
+                        _imageError.value = e.message?.take(120)
+                        null
+                    }
+                    if (anterior != null && artMp != null && anterior.all { it.isDigit() }) {
                         appId?.let { DiscordApi.deleteAppAsset(token, it, anterior) }
                     }
                 }
@@ -254,6 +266,7 @@ class PresenceService : Service() {
         _auto.value = false
         _media.value = false
         _detected.value = null
+        _imageError.value = null
         if (!fatal) _status.value = "Desligado"
         super.onDestroy()
     }

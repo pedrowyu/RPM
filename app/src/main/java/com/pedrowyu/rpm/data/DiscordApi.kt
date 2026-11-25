@@ -281,6 +281,51 @@ object DiscordApi {
         Unit
     }
 
+
+    /**
+     * Troca a foto do aplicativo pela imagem e devolve a URL pública no CDN do
+     * Discord. Serve como hospedagem confiável, sem site de terceiro.
+     */
+    suspend fun appIconUrl(token: String, appId: String, bytes: ByteArray): String = withContext(Dispatchers.IO) {
+        val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+        val request = Request.Builder()
+            .url("https://discord.com/api/v9/applications/$appId")
+            .header("Authorization", token)
+            .header("User-Agent", UA)
+            .header("X-Super-Properties", superProperties)
+            .patch(JSONObject().put("icon", "data:image/png;base64,$b64").toString().toRequestBody(JSON))
+            .build()
+        client.newCall(request).execute().use { r ->
+            val raw = r.body?.string().orEmpty()
+            require(r.isSuccessful) { "icone HTTP ${r.code}: ${raw.take(80)}" }
+            val hash = JSONObject(raw).optString("icon").ifBlank { error("sem hash de icone") }
+            "https://cdn.discordapp.com/app-icons/$appId/$hash.png?size=512"
+        }
+    }
+
+    /**
+     * Devolve o valor pronto para large_image a partir de bytes de imagem.
+     * Tenta, em ordem: asset do aplicativo, foto do aplicativo pelo proxy e,
+     * por último, um host externo pelo proxy. Lança com o resumo se tudo falhar.
+     */
+    suspend fun imageRef(token: String, appId: String, bytes: ByteArray): String {
+        val falhas = mutableListOf<String>()
+
+        runCatching { uploadAppAsset(token, appId, bytes) }
+            .onSuccess { return it }
+            .onFailure { falhas += "asset(${it.message?.take(50)})" }
+
+        runCatching { externalAsset(token, appId, appIconUrl(token, appId, bytes)) }
+            .onSuccess { return it }
+            .onFailure { falhas += "cdn(${it.message?.take(50)})" }
+
+        runCatching { externalAsset(token, appId, uploadImage(bytes, "image.png")) }
+            .onSuccess { return it }
+            .onFailure { falhas += "host(${it.message?.take(50)})" }
+
+        error(falhas.joinToString(" "))
+    }
+
     private fun JSONObject.str(key: String): String? =
         if (isNull(key)) null else optString(key).ifBlank { null }
 }
