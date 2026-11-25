@@ -1,11 +1,7 @@
 package com.pedrowyu.rpm.ui
 
-import android.Manifest
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -14,270 +10,145 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ExitToApp
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.AutoMode
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.pedrowyu.rpm.data.DiscordUser
-import com.pedrowyu.rpm.gateway.RpcActivity
+import com.pedrowyu.rpm.data.Presets
 import com.pedrowyu.rpm.service.PresenceService
 import com.pedrowyu.rpm.ui.theme.RpmColors
 
-private val TYPES = listOf(0 to "Jogando", 2 to "Ouvindo", 3 to "Assistindo", 5 to "Competindo")
+private sealed interface Route {
+    object Home : Route
+    object Custom : Route
+    object AppRpm : Route
+    object Media : Route
+    object Music : Route
+    object Roblox : Route
+    object Auto : Route
+    object Settings : Route
+}
 
 @Composable
 fun HomeScreen(user: DiscordUser?, onLogout: () -> Unit) {
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var route by remember { mutableStateOf<Route>(Route.Home) }
+    BackHandler(enabled = route != Route.Home) { route = Route.Home }
 
-    Scaffold(
-        containerColor = Color.Transparent,
-        contentWindowInsets = WindowInsets(0),
-        bottomBar = { NavBar(tab) { tab = it } },
-    ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding).glowBackground()) {
-            when (tab) {
-                0 -> PresenceTab(user)
-                1 -> AutoTab()
-                else -> SettingsTab(user, onLogout)
-            }
+    Box(Modifier.fillMaxSize().glowBackground()) {
+        when (route) {
+            Route.Home -> FuncoesGrid(user, go = { route = it })
+            Route.Custom -> CustomRpcScreen(user) { route = Route.Home }
+            Route.AppRpm -> PresetsScreen("App RPM", Presets.appRpm) { route = Route.Home }
+            Route.Media -> PresetsScreen("Mídia", Presets.media) { route = Route.Home }
+            Route.Music -> PresetsScreen("Música", Presets.music) { route = Route.Home }
+            Route.Roblox -> RobloxScreen { route = Route.Home }
+            Route.Auto -> AutoScreen { route = Route.Home }
+            Route.Settings -> SettingsScreen(user, onLogout) { route = Route.Home }
         }
     }
 }
 
 @Composable
-private fun NavBar(selected: Int, onSelect: (Int) -> Unit) {
-    val items = listOf(
-        Triple(Icons.Rounded.Home, "Início", 0),
-        Triple(Icons.Rounded.Star, "Automático", 1),
-        Triple(Icons.Rounded.Settings, "Ajustes", 2),
-    )
-    Column {
-        HorizontalDivider(color = RpmColors.Outline, thickness = 0.5.dp)
-        NavigationBar(containerColor = RpmColors.BgElev, tonalElevation = 0.dp) {
-            items.forEach { (icon, label, index) ->
-                NavigationBarItem(
-                    selected = selected == index,
-                    onClick = { onSelect(index) },
-                    icon = { Icon(icon, label) },
-                    label = { Text(label) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = RpmColors.OnGold,
-                        selectedTextColor = RpmColors.Text,
-                        indicatorColor = RpmColors.Gold,
-                        unselectedIconColor = RpmColors.Muted,
-                        unselectedTextColor = RpmColors.Muted,
-                    ),
-                )
-            }
-        }
-    }
-}
-
-// ---------- Início ----------
-
-@Composable
-private fun PresenceTab(user: DiscordUser?) {
-    val context = LocalContext.current
+private fun FuncoesGrid(user: DiscordUser?, go: (Route) -> Unit) {
+    val auto by PresenceService.auto.collectAsState()
     val running by PresenceService.running.collectAsState()
-    val online by PresenceService.online.collectAsState()
-    val status by PresenceService.status.collectAsState()
 
-    var name by rememberSaveable { mutableStateOf("Rich Presence Mobile") }
-    var details by rememberSaveable { mutableStateOf("Feito no celular") }
-    var state by rememberSaveable { mutableStateOf("via RPM") }
-    var type by rememberSaveable { mutableIntStateOf(0) }
-    var showTime by rememberSaveable { mutableStateOf(true) }
-
-    val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-    LaunchedEffect(Unit) {
-        if (Build.VERSION.SDK_INT >= 33) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-    }
-
-    fun start() = PresenceService.start(
-        context,
-        RpcActivity(
-            name = name.ifBlank { "App" },
-            type = type,
-            details = details.ifBlank { null },
-            state = state.ifBlank { null },
-            startTimestamp = if (showTime) System.currentTimeMillis() else null,
-        ),
-    )
-
-    val statusColor = when {
-        online -> RpmColors.Online
-        running -> RpmColors.Idle
-        else -> RpmColors.Muted
-    }
-
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .statusBarsPadding()
-            .imePadding()
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
-        // Cabeçalho com a conta
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Avatar(user?.avatarUrl, 52.dp, dotColor = if (running) statusColor else null)
-            Spacer(Modifier.width(14.dp))
+    Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
+                Text("Bem-vindo", color = RpmColors.Muted, style = MaterialTheme.typography.bodyMedium)
                 Text(
-                    user?.let { "Olá, ${it.displayName}" } ?: "Carregando…",
-                    style = MaterialTheme.typography.titleLarge,
+                    user?.displayName ?: "…",
+                    style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (user != null) Text("@${user.username}", color = RpmColors.Muted, style = MaterialTheme.typography.bodyMedium)
             }
-        }
-        StatusPill(if (running) status else "Presença desligada", statusColor)
-
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SectionLabel("Prévia no seu perfil")
-            ActivityPreviewCard(user, type, name, details, state, showTime)
+            Avatar(user?.avatarUrl, 44.dp, dotColor = if (running) RpmColors.Online else null)
         }
 
-        SectionCard("Personalizar") {
-            RpmTextField(name, { name = it }, "Nome da atividade")
-            RpmTextField(details, { details = it }, "Detalhes (linha 1)")
-            RpmTextField(state, { state = it }, "Estado (linha 2)")
-            Text("Tipo", style = MaterialTheme.typography.labelLarge, color = RpmColors.Muted)
-            TypeSelector(type) { type = it }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Tempo decorrido", fontWeight = FontWeight.SemiBold)
-                    Text("Mostra há quanto tempo está ativo", style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
-                }
-                Switch(
-                    checked = showTime,
-                    onCheckedChange = { showTime = it },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = RpmColors.OnGold,
-                        checkedTrackColor = RpmColors.Gold,
-                        uncheckedThumbColor = RpmColors.Muted,
-                        uncheckedTrackColor = RpmColors.GlassStrong,
-                        uncheckedBorderColor = RpmColors.Outline,
-                    ),
-                )
-            }
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            SectionLabel("Funções")
+            FuncGrid(
+                listOf(
+                    FuncItem(Icons.Filled.Edit, "Custom RPC", "Você cria do zero", Route.Custom),
+                    FuncItem(Icons.Rounded.AutoMode, "Detecção automática", if (auto) "Ligado" else "Captura o app aberto", Route.Auto, active = auto),
+                    FuncItem(Icons.Rounded.SportsEsports, "App RPM", "Presets de jogos", Route.AppRpm),
+                    FuncItem(Icons.Rounded.PlayCircle, "Mídia", "YouTube, anime, lives", Route.Media),
+                    FuncItem(Icons.Rounded.MusicNote, "Música", "Apps de música", Route.Music),
+                    FuncItem(Icons.Rounded.Apps, "Roblox", "Mostre seu jogo", Route.Roblox),
+                ),
+                go,
+            )
+            Spacer(Modifier.height(4.dp))
+            SectionLabel("Mais")
+            GhostButton("Ajustes", { go(Route.Settings) }, icon = Icons.Rounded.Settings)
+            Spacer(Modifier.height(16.dp))
         }
-
-        if (!running) {
-            GradientButton("Ativar presença", { start() }, Modifier.fillMaxWidth(), icon = Icons.Rounded.PlayArrow)
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                GhostButton("Parar", { PresenceService.stop(context) }, Modifier.weight(1f), icon = Icons.Rounded.Close)
-                GradientButton("Atualizar", { start() }, Modifier.weight(1f), icon = Icons.Rounded.Refresh)
-            }
-        }
-        Spacer(Modifier.height(4.dp))
     }
 }
 
+private data class FuncItem(
+    val icon: ImageVector,
+    val title: String,
+    val subtitle: String,
+    val route: Route,
+    val active: Boolean = false,
+)
+
 @Composable
-private fun TypeSelector(selected: Int, onSelect: (Int) -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(RpmColors.GlassStrong)
-            .padding(4.dp),
-    ) {
-        TYPES.forEach { (value, label) ->
-            val isSelected = value == selected
-            Box(
-                Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (isSelected) RpmColors.Brand else SolidColor(Color.Transparent))
-                    .clickable { onSelect(value) }
-                    .padding(vertical = 10.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    label,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    color = if (isSelected) RpmColors.OnGold else RpmColors.Muted,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                )
+private fun FuncGrid(items: List<FuncItem>, go: (Route) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        items.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                row.forEach { item -> FuncCard(item, Modifier.weight(1f)) { go(item.route) } }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }
 }
 
-// ---------- Automático ----------
-
 @Composable
-private fun AutoTab() {
+private fun FuncCard(item: FuncItem, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .statusBarsPadding()
-            .padding(20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier.height(150.dp).glass(22.dp).clickable(onClick = onClick).padding(16.dp),
     ) {
-        Spacer(Modifier.height(24.dp))
         Box(
-            Modifier.size(84.dp).clip(CircleShape).background(RpmColors.Brand),
+            Modifier.size(44.dp).clip(RoundedCornerShape(13.dp)).background(RpmColors.Gold.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Rounded.Refresh, null, tint = RpmColors.OnGold, modifier = Modifier.size(40.dp))
+            Icon(item.icon, null, tint = RpmColors.Gold, modifier = Modifier.size(24.dp))
         }
-        Text("Detecção automática", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text(
-            "Abriu um app, o RPM muda sua presença sozinho. Sem precisar configurar nada.",
-            color = RpmColors.Muted,
-            textAlign = TextAlign.Center,
-        )
-        StatusPill("Em breve", RpmColors.GoldBright)
-        Spacer(Modifier.height(8.dp))
-        Upcoming("Qualquer app", "Nome e ícone do app que estiver aberto")
-        Upcoming("Roblox", "Mostra o jogo em que você está, como no PC")
-        Upcoming("Spotify e YouTube Music", "Música, artista, capa e tempo")
-    }
-}
-
-@Composable
-private fun Upcoming(title: String, subtitle: String) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(RpmColors.BgElev)
-            .border(1.dp, RpmColors.Outline, RoundedCornerShape(18.dp))
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(10.dp).clip(CircleShape).background(RpmColors.Brand))
-        Spacer(Modifier.width(14.dp))
-        Column {
-            Text(title, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
+        Spacer(Modifier.weight(1f))
+        Text(item.title, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (item.active) {
+                Box(Modifier.size(7.dp).clip(CircleShape).background(RpmColors.Online))
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(
+                item.subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (item.active) RpmColors.Online else RpmColors.Muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -285,54 +156,57 @@ private fun Upcoming(title: String, subtitle: String) {
 // ---------- Ajustes ----------
 
 @Composable
-private fun SettingsTab(user: DiscordUser?, onLogout: () -> Unit) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .statusBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Text("Ajustes", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+private fun SettingsScreen(user: DiscordUser?, onLogout: () -> Unit, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember { com.pedrowyu.rpm.data.Prefs(context) }
+    var appId by remember { mutableStateOf(prefs.appId) }
 
-        SectionCard("Conta") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Avatar(user?.avatarUrl, 48.dp, ringColor = RpmColors.BgElev)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(user?.displayName ?: "—", fontWeight = FontWeight.SemiBold)
-                    if (user != null) Text("@${user.username}", style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
+    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+        TopBar("Ajustes", onBack)
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            SectionCard("Conta") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Avatar(user?.avatarUrl, 48.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(user?.displayName ?: "—", fontWeight = FontWeight.SemiBold)
+                        if (user != null) Text("@${user.username}", style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
+                    }
+                }
+                GhostButton("Sair da conta", onLogout, Modifier.fillMaxWidth(),
+                    icon = Icons.AutoMirrored.Rounded.ExitToApp, color = RpmColors.Danger)
+            }
+
+            SectionCard("Imagens (avançado)") {
+                Text(
+                    "Para usar imagens no Custom RPC, cole o ID de um aplicativo Discord " +
+                        "(crie em discord.com/developers → New Application → copie o Application ID).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = RpmColors.Muted,
+                )
+                RpmTextField(appId, { appId = it.filter { c -> c.isDigit() } }, "Application ID")
+                GradientButton("Salvar", { prefs.appId = appId }, Modifier.fillMaxWidth())
+            }
+
+            SectionCard("Sobre") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Info, null, tint = RpmColors.Gold)
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text("RPM · Rich Presence Mobile", fontWeight = FontWeight.SemiBold)
+                        Text("Versão 0.4.0", style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
+                    }
                 }
             }
-            GhostButton(
-                "Sair da conta",
-                onLogout,
-                Modifier.fillMaxWidth(),
-                icon = Icons.AutoMirrored.Rounded.ExitToApp,
-                color = RpmColors.Danger,
+
+            WarningCard(
+                "O RPM usa a sua conta para mostrar a presença, assim como o Kizzy. Isso vai contra os " +
+                    "Termos do Discord e existe um risco pequeno de punição. Use por sua conta e risco."
             )
-        }
-
-        SectionCard("Sobre") {
-            InfoRow(Icons.Rounded.Info, "RPM · Rich Presence Mobile", "Versão 0.2.0")
-        }
-
-        WarningCard(
-            "O RPM usa a sua conta para mostrar a presença, assim como o Kizzy. Isso vai contra os " +
-                "Termos do Discord e existe um risco pequeno de punição. Use por sua conta e risco."
-        )
-    }
-}
-
-@Composable
-private fun InfoRow(icon: ImageVector, title: String, subtitle: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = RpmColors.Gold)
-        Spacer(Modifier.width(12.dp))
-        Column {
-            Text(title, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
+            Spacer(Modifier.height(16.dp))
         }
     }
 }

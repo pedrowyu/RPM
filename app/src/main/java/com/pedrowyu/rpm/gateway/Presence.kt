@@ -13,8 +13,10 @@ data class RpcActivity(
     val details: String? = null,
     val state: String? = null,
     val startTimestamp: Long? = null,
-    val largeImage: String? = null,   // ex.: "mp:external/..." (próximo passo)
+    val largeImage: String? = null,   // "mp:external/..." vindo do proxy do Discord
     val largeText: String? = null,
+    val smallImage: String? = null,
+    val smallText: String? = null,
     val applicationId: String? = null,
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
@@ -24,11 +26,12 @@ data class RpcActivity(
         state?.let { put("state", it) }
         startTimestamp?.let { put("timestamps", JSONObject().put("start", it)) }
         applicationId?.let { put("application_id", it) }
-        largeImage?.let { img ->
-            put("assets", JSONObject().put("large_image", img).apply {
-                largeText?.let { put("large_text", it) }
-            })
-        }
+        val assets = JSONObject()
+        largeImage?.let { assets.put("large_image", it) }
+        largeText?.let { assets.put("large_text", it) }
+        smallImage?.let { assets.put("small_image", it) }
+        smallText?.let { assets.put("small_text", it) }
+        if (assets.length() > 0) put("assets", assets)
     }
 }
 
