@@ -2,8 +2,11 @@ package com.pedrowyu.rpm.data
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
@@ -19,7 +22,8 @@ object YouTubeThumb {
     private val client = OkHttpClient.Builder().callTimeout(12, TimeUnit.SECONDS).build()
     private val cache = mutableMapOf<String, String?>()
     private val ID = Regex("^[A-Za-z0-9_-]{11}$")
-    private val ID_NA_PAGINA = Regex("\"videoId\":\"([A-Za-z0-9_-]{11})\"")
+    // Na página o ID pode vir puro, com \" ou com \x22 (dados dentro de texto JavaScript).
+    private val ID_NA_PAGINA = Regex("""(?:"|\\"|\\x22)videoId(?:"|\\"|\\x22):(?:"|\\"|\\x22)([A-Za-z0-9_-]{11})""")
     private val ID_NO_LINK = Regex("(?:v=|youtu\\.be/|/shorts/)([A-Za-z0-9_-]{11})")
 
     private const val UA_PC =
@@ -31,9 +35,9 @@ object YouTubeThumb {
 
     fun ehYouTube(pkg: String) = pkg.contains("youtube") && !pkg.contains("music")
 
-    suspend fun achar(titulo: String, canal: String?, mediaId: String?, apiKey: String): Resultado {
+    suspend fun achar(titulo: String, canal: String?, mediaId: String?, apiKey: String, mediaUri: String? = null): Resultado {
         // 1) ID direto da sessão de mídia
-        mediaId?.let { m ->
+        for (m in listOfNotNull(mediaId, mediaUri)) {
             if (ID.matches(m)) return Resultado(m, "id pela sessão")
             ID_NO_LINK.find(m)?.let { return Resultado(it.groupValues[1], "id pelo link da sessão") }
         }
@@ -51,7 +55,14 @@ object YouTubeThumb {
             falhas += "api(${r.exceptionOrNull()?.message?.take(40) ?: "vazio"})"
         }
 
-        // 3) Página de resultados, computador e celular
+        // 3) API interna do site (a mesma que o youtube.com usa), responde JSON limpo
+        run {
+            val r = runCatching { innertube(q) }
+            r.getOrNull()?.let { cache[chave] = it; return Resultado(it, "id pela busca interna") }
+            falhas += "interna(${r.exceptionOrNull()?.message?.take(40) ?: "sem vídeo"})"
+        }
+
+        // 4) Página de resultados, computador e celular
         for ((nome, host, ua) in listOf(
             Triple("site", "www.youtube.com", UA_PC),
             Triple("m.site", "m.youtube.com", UA_CEL),
@@ -60,7 +71,55 @@ object YouTubeThumb {
             r.getOrNull()?.let { cache[chave] = it; return Resultado(it, "id pela busca ($nome)") }
             falhas += "$nome(${r.exceptionOrNull()?.message?.take(40) ?: "sem vídeo"})"
         }
+        // 5) Espelhos públicos do YouTube (Invidious e Piped)
+        run {
+            val r = runCatching { espelhos(q) }
+            r.getOrNull()?.let { cache[chave] = it; return Resultado(it, "id por espelho") }
+            falhas += "espelhos(${r.exceptionOrNull()?.message?.take(30) ?: "sem vídeo"})"
+        }
         return Resultado(null, "id não achado: " + falhas.joinToString(" "))
+    }
+
+    private suspend fun innertube(q: String): String? = withContext(Dispatchers.IO) {
+        val corpo = JSONObject()
+            .put("context", JSONObject().put("client", JSONObject()
+                .put("clientName", "WEB")
+                .put("clientVersion", "2.20241120.01.00")
+                .put("hl", "pt").put("gl", "BR")))
+            .put("query", q)
+            .put("params", "EgIQAQ==") // filtro: só vídeos
+        val req = Request.Builder()
+            .url("https://www.youtube.com/youtubei/v1/search?prettyPrint=false")
+            .header("User-Agent", UA_PC)
+            .header("Origin", "https://www.youtube.com")
+            .header("X-YouTube-Client-Name", "1")
+            .header("X-YouTube-Client-Version", "2.20241120.01.00")
+            .post(corpo.toString().toRequestBody("application/json".toMediaType()))
+            .build()
+        client.newCall(req).execute().use { r ->
+            check(r.isSuccessful) { "HTTP ${r.code}" }
+            ID_NA_PAGINA.find(r.body?.string().orEmpty())?.groupValues?.get(1)
+        }
+    }
+
+    private suspend fun espelhos(q: String): String? = withContext(Dispatchers.IO) {
+        val e = URLEncoder.encode(q, "UTF-8")
+        runCatching {
+            client.newCall(Request.Builder()
+                .url("https://inv.nadeko.net/api/v1/search?q=$e&type=video&fields=videoId")
+                .header("User-Agent", UA_PC).build()).execute().use { r ->
+                if (r.isSuccessful) JSONArray(r.body!!.string()).optJSONObject(0)?.optString("videoId")?.ifBlank { null } else null
+            }
+        }.getOrNull()?.let { return@withContext it }
+        runCatching {
+            client.newCall(Request.Builder()
+                .url("https://pipedapi.kavin.rocks/search?q=$e&filter=videos")
+                .header("User-Agent", UA_PC).build()).execute().use { r ->
+                if (!r.isSuccessful) return@use null
+                val url = JSONObject(r.body!!.string()).optJSONArray("items")?.optJSONObject(0)?.optString("url")
+                url?.let { ID_NO_LINK.find(it)?.groupValues?.get(1) }
+            }
+        }.getOrNull()
     }
 
     private suspend fun api(q: String, key: String): String? = withContext(Dispatchers.IO) {

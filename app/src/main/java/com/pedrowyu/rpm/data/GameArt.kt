@@ -1,5 +1,6 @@
 package com.pedrowyu.rpm.data
 
+import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -119,20 +120,70 @@ object GameArt {
         }.getOrDefault(false)
     }
 
-    /** Capa para mostrar na lista do app. */
-    suspend fun listCover(p: Preset): String? {
-        p.imageUrl?.let { return it }
-        if (p.steam) steamAppId(p.searchName)?.let { return steamHeader(it) }
-        return wikipedia(p.searchName, p.wiki)
+    /** Uma capa já resolvida: a versão grande (Discord, 1000x1000) e a pequena (lista do app). */
+    data class Capa(val discord: String, val lista: String, val fonte: String)
+
+    private fun wsrv(url: String, lado: Int, modo: String): String {
+        val base = url.removePrefix("https://").removePrefix("http://")
+        val ajuste = if (modo == "cover") "&fit=cover&a=attention" else "&fit=contain&cbg=0B0A0C"
+        return "https://wsrv.nl/?url=" + URLEncoder.encode(base, "UTF-8") + "&w=$lado&h=$lado$ajuste&output=png"
     }
 
-    /** Capa para o perfil do Discord: prefere a vertical (fica bonita no quadrado). */
-    suspend fun discordCover(p: Preset): String? {
-        p.imageUrl?.let { return quadrado(it) }
+    /** Capa vinda de imagem em pé (caixa do jogo): preenche o quadrado. */
+    private fun retrato(url: String, fonte: String) = Capa(wsrv(url, 1000, "cover"), wsrv(url, 160, "cover"), fonte)
+
+    /** Capa vinda de imagem deitada: encaixa inteira, sem cortar. */
+    private fun paisagem(url: String, fonte: String) = Capa(wsrv(url, 1000, "contain"), wsrv(url, 160, "contain"), fonte)
+
+    /** Link colado pela pessoa: encaixa sem cortar. */
+    fun personalizada(url: String) = paisagem(url, "sua imagem")
+
+    private val playCache = mutableMapOf<String, String?>()
+    private val OG_IMAGE = Regex("""<meta[^>]+property="og:image"[^>]+content="(https://play-lh\.googleusercontent\.com/[^"=]+)""")
+
+    /** Ícone oficial do app na Play Store (quadrado). */
+    suspend fun playIcon(pkg: String): String? {
+        if (playCache.containsKey(pkg)) return playCache[pkg]
+        val base = withContext(Dispatchers.IO) {
+            runCatching {
+                val req = Request.Builder()
+                    .url("https://play.google.com/store/apps/details?id=$pkg&hl=pt_BR")
+                    .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+                    .build()
+                client.newCall(req).execute().use { r ->
+                    if (!r.isSuccessful) return@use null
+                    OG_IMAGE.find(r.body?.string().orEmpty())?.groupValues?.get(1)
+                }
+            }.getOrNull()
+        }
+        playCache[pkg] = base
+        return base
+    }
+
+    /**
+     * A melhor capa para um preset, sempre quadrada:
+     * 1) ícone oficial do catálogo de jogos do Discord (o mesmo do RPC original);
+     * 2) ícone do app na Play Store, para jogos de celular;
+     * 3) capa em pé da Steam (ou a deitada, encaixada);
+     * 4) capa da página do jogo na Wikipedia.
+     */
+    suspend fun capa(context: Context, p: Preset): Capa? {
+        p.imageUrl?.let { return paisagem(it, "imagem fixa") }
+
+        val nomes = listOfNotNull(p.search, p.name, p.name.removePrefix("Marvel's ").takeIf { it != p.name }).distinct()
+        DiscordCatalog.icone(context, nomes, 1024)?.let { grande ->
+            return Capa(grande, grande.replace("size=1024", "size=160"), "ícone oficial (Discord)")
+        }
+
+        p.packageName?.let { pkg ->
+            playIcon(pkg)?.let { base -> return Capa("$base=s1000", "$base=s160", "ícone da Play Store") }
+        }
+
         if (p.steam) steamAppId(p.searchName)?.let { id ->
             val box = steamBox(id)
-            return quadrado(if (existe(box)) box else steamHeader(id))
+            return if (existe(box)) retrato(box, "capa da Steam") else paisagem(steamHeader(id), "capa da Steam")
         }
-        return wikipedia(p.searchName, p.wiki)?.let { quadrado(it) }
+
+        return wikipedia(p.searchName, p.wiki)?.let { retrato(it, "capa da Wikipedia") }
     }
 }

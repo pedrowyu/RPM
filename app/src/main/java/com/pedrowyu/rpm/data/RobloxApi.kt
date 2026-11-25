@@ -77,11 +77,18 @@ object RobloxApi {
         }
     }
 
-    private fun get(url: String): JSONObject? = runCatching {
-        client.newCall(Request.Builder().url(url).header("User-Agent", "Mozilla/5.0 RPM").build()).execute().use {
+    /** GET simples; com a sessão, o Roblox não esconde o nome do jogo ("[TITLE UNAVAILABLE]"). */
+    private fun get(url: String, cookie: String? = null): JSONObject? = runCatching {
+        val b = Request.Builder().url(url)
+        if (cookie != null) b.sessao(cookie) else b.header("User-Agent", "Mozilla/5.0 RPM")
+        client.newCall(b.build()).execute().use {
             if (it.isSuccessful) JSONObject(it.body!!.string()) else null
         }
     }.getOrNull()
+
+    /** O Roblox responde assim quando esconde o nome; nesses casos usamos outra fonte. */
+    private fun escondido(s: String?) =
+        s.isNullOrBlank() || s.contains("UNAVAILABLE", true) || s.contains("UNKNOWN", true) || s.startsWith("[")
 
     private val cacheJogo = mutableMapOf<Long, Jogo>()
 
@@ -90,19 +97,20 @@ object RobloxApi {
     }
 
     /** Nome, criador e ícone do jogo (com cache). */
-    suspend fun jogo(universeId: Long): Jogo? = withContext(Dispatchers.IO) {
+    suspend fun jogo(universeId: Long, cookie: String? = null, nomeDaPresenca: String? = null): Jogo? = withContext(Dispatchers.IO) {
         cacheJogo[universeId]?.let { return@withContext it }
-        val info = get("https://games.roblox.com/v1/games?universeIds=$universeId")
+        val info = get("https://games.roblox.com/v1/games?universeIds=$universeId", cookie)
             ?.optJSONArray("data")?.optJSONObject(0) ?: return@withContext null
         val icone = get(
             "https://thumbnails.roblox.com/v1/games/icons?universeIds=$universeId" +
                 "&returnPolicy=PlaceHolder&size=512x512&format=Png&isCircular=false"
         )?.optJSONArray("data")?.optJSONObject(0)?.optString("imageUrl")?.ifBlank { null }
-        Jogo(
-            nome = info.optString("name"),
-            criador = info.optJSONObject("creator")?.optString("name")?.ifBlank { null },
-            icone = icone,
-        ).also { cacheJogo[universeId] = it }
+        val nome = info.optString("name").takeUnless { escondido(it) }
+            ?: nomeDaPresenca?.takeUnless { escondido(it) }
+            ?: "Roblox"
+        val criador = info.optJSONObject("creator")?.optString("name")?.takeUnless { escondido(it) }
+        Jogo(nome = nome, criador = criador, icone = icone)
+            .also { if (nome != "Roblox") cacheJogo[universeId] = it }
     }
 
     suspend fun avatar(userId: Long): String? = withContext(Dispatchers.IO) {

@@ -77,7 +77,8 @@ fun PresetsScreen(title: String, groups: List<PresetGroup>, onBack: () -> Unit) 
             try {
                 val appId = DiscordApi.ensureAppId(token, prefs.appId).also { prefs.appId = it }
                 appIdUsado = appId
-                val url = prefs.presetImage(preset.name)?.let { GameArt.quadrado(it) } ?: GameArt.discordCover(preset)
+                val url = prefs.presetImage(preset.name)?.let { GameArt.personalizada(it).discord }
+                    ?: GameArt.capa(context, preset)?.discord
                 capa = if (url != null) {
                     DiscordApi.externalAsset(token, appId, url)
                 } else {
@@ -89,7 +90,8 @@ fun PresetsScreen(title: String, groups: List<PresetGroup>, onBack: () -> Unit) 
             }
             preparando = false
             val botoes = Presets.botoes(preset, plataforma, steamId)
-            if (active == chave && (capa != null || botoes.isNotEmpty())) {
+            // Sem imagem não manda o aplicativo (senão o Discord mostra a logo do RPM no lugar).
+            if (active == chave && capa != null) {
                 PresenceService.start(
                     context,
                     preset.toActivity().copy(
@@ -180,11 +182,11 @@ private fun PresetRow(
             runCatching { context.packageManager.getApplicationIcon(pkg).toBitmap(96, 96).asImageBitmap() }.getOrNull()
         }
     }
-    var capa by remember(preset.name) { mutableStateOf<String?>(null) }
+    var capa by remember(preset.name) { mutableStateOf<GameArt.Capa?>(null) }
     LaunchedEffect(preset.name, custom) {
-        if (custom == null) capa = GameArt.listCover(preset)
+        capa = if (custom != null) GameArt.personalizada(custom) else GameArt.capa(context, preset)
     }
-    val url = (custom ?: capa)?.let { GameArt.miniatura(it) }
+    val url = capa?.lista
 
     Row(
         Modifier.fillMaxWidth().glass(16.dp).clickable(onClick = onClick).padding(12.dp),
@@ -192,16 +194,15 @@ private fun PresetRow(
     ) {
         Box(
             Modifier
-                .size(width = 76.dp, height = 44.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .size(52.dp)
+                .clip(RoundedCornerShape(12.dp))
                 .background(if (url == null && icone == null) RpmColors.Brand else SolidColor(RpmColors.GlassStrong))
                 .clickable(onClick = onTrocarImagem),
             contentAlignment = Alignment.Center,
         ) {
             when {
                 url != null -> AsyncImage(
-                    model = ImageRequest.Builder(context).data(url)
-                        .addHeader("User-Agent", GameArt.UA).crossfade(true).build(),
+                    model = ImageRequest.Builder(context).data(url).crossfade(true).build(),
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
@@ -216,7 +217,11 @@ private fun PresetRow(
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(preset.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("Jogando", style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
+            Text(
+                capa?.fonte?.let { "Jogando · $it" } ?: "Jogando",
+                style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
         }
         if (isActive) {
             Box(Modifier.size(9.dp).clip(CircleShape).background(RpmColors.Online))
