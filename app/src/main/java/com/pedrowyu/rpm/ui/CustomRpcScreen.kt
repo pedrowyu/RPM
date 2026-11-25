@@ -91,7 +91,7 @@ fun CustomRpcScreen(user: DiscordUser?, onBack: () -> Unit) {
                 } else if (!link.isNullOrBlank()) {
                     stage = "proxy do Discord"
                     img.preview = link
-                    val mp = DiscordApi.externalAsset(token, appId, link)
+                    val mp = DiscordApi.externalAsset(token, appId, com.pedrowyu.rpm.data.GameArt.quadrado(link))
                     img.mp = mp
                     img.step = "3/3 ${mp.take(48)}"
                 } else {

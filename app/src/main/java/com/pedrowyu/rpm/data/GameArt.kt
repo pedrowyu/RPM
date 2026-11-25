@@ -54,9 +54,20 @@ object GameArt {
     suspend fun wikipedia(nome: String, busca: String? = null): String? {
         val chave = busca ?: nome
         if (wikiCache.containsKey(chave)) return wikiCache[chave]
+        val tentativas = listOfNotNull(busca, "$nome video game", "$nome game", nome).distinct()
+        var achado: String? = null
+        for (t in tentativas) {
+            achado = wikiBusca(t)
+            if (achado != null) break
+        }
+        wikiCache[chave] = achado
+        return achado
+    }
+
+    private suspend fun wikiBusca(termo: String): String? {
         val url = withContext(Dispatchers.IO) {
             runCatching {
-                val q = URLEncoder.encode(busca ?: "$nome video game", "UTF-8")
+                val q = URLEncoder.encode(termo, "UTF-8")
                 val req = Request.Builder()
                     .url(
                         "https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2" +
@@ -73,8 +84,26 @@ object GameArt {
                 }
             }.getOrNull()
         }
-        wikiCache[chave] = url
         return url
+    }
+
+    /**
+     * Encaixa qualquer imagem num quadrado 1000x1000 sem cortar (sobra vira fundo
+     * escuro), para o Discord não "dar zoom" em imagem deitada. Usa o wsrv.nl,
+     * um redimensionador público; como é só um link, funciona para todo usuário.
+     * crop = (x, y, largura, altura) para recortar antes, opcional.
+     */
+    fun quadrado(url: String, crop: IntArray? = null): String {
+        val base = url.removePrefix("https://").removePrefix("http://")
+        val corte = crop?.let { "&cx=${it[0]}&cy=${it[1]}&cw=${it[2]}&ch=${it[3]}" } ?: ""
+        return "https://wsrv.nl/?url=" + URLEncoder.encode(base, "UTF-8") + corte +
+            "&w=1000&h=1000&fit=contain&cbg=0B0A0C&output=png"
+    }
+
+    /** Versão pequena para a lista do app (o wsrv busca do servidor, evita bloqueios de site). */
+    fun miniatura(url: String): String {
+        val base = url.removePrefix("https://").removePrefix("http://")
+        return "https://wsrv.nl/?url=" + URLEncoder.encode(base, "UTF-8") + "&w=320&h=180&fit=cover&output=webp"
     }
 
     fun steamHeader(appId: String) = "https://cdn.cloudflare.steamstatic.com/steam/apps/$appId/header.jpg"
@@ -99,11 +128,11 @@ object GameArt {
 
     /** Capa para o perfil do Discord: prefere a vertical (fica bonita no quadrado). */
     suspend fun discordCover(p: Preset): String? {
-        p.imageUrl?.let { return it }
+        p.imageUrl?.let { return quadrado(it) }
         if (p.steam) steamAppId(p.searchName)?.let { id ->
             val box = steamBox(id)
-            return if (existe(box)) box else steamHeader(id)
+            return quadrado(if (existe(box)) box else steamHeader(id))
         }
-        return wikipedia(p.searchName, p.wiki)
+        return wikipedia(p.searchName, p.wiki)?.let { quadrado(it) }
     }
 }

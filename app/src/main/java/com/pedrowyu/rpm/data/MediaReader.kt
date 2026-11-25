@@ -35,6 +35,8 @@ class MediaReader(private val context: Context) {
         val art: Bitmap?,
         /** Link https da capa, quando o app fornece um (mais rápido e confiável que o bitmap). */
         val artUrl: String?,
+        /** Identificador que o app dá à mídia; no YouTube costuma ser o ID do vídeo. */
+        val mediaId: String?,
     ) {
         /** Identifica a faixa (sem o tempo), para saber quando mudou de verdade. */
         val trackKey: String get() = "$pkg|$title|$artist"
@@ -101,6 +103,7 @@ class MediaReader(private val context: Context) {
                 playing = state?.state == PlaybackState.STATE_PLAYING,
                 art = bitmap,
                 artUrl = url,
+                mediaId = md.getString(MediaMetadata.METADATA_KEY_MEDIA_ID)?.ifBlank { null },
             )
         } catch (e: SecurityException) {
             diag = "sem permissão de notificações"
