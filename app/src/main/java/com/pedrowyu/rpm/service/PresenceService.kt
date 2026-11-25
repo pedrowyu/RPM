@@ -17,6 +17,7 @@ import com.pedrowyu.rpm.MainActivity
 import com.pedrowyu.rpm.R
 import com.pedrowyu.rpm.data.AppDetector
 import com.pedrowyu.rpm.data.DiscordApi
+import com.pedrowyu.rpm.data.GameArt
 import com.pedrowyu.rpm.data.MediaReader
 import com.pedrowyu.rpm.data.Prefs
 import com.pedrowyu.rpm.data.RobloxApi
@@ -55,6 +56,9 @@ class PresenceService : Service() {
         val imageError: StateFlow<String?> = _imageError
         private val _roblox = MutableStateFlow(false)
         val roblox: StateFlow<Boolean> = _roblox
+        /** Passo a passo da capa/thumbnail, mostrado na tela de Vídeos/Músicas. */
+        private val _mediaDiag = MutableStateFlow<String?>(null)
+        val mediaDiag: StateFlow<String?> = _mediaDiag
 
         private const val CHANNEL = "presence"
         private const val NOTIF_ID = 1
@@ -238,27 +242,51 @@ class PresenceService : Service() {
                 if (token != null && m.trackKey != artTrack) {
                     artTrack = m.trackKey
                     ytId = null
+                    val passos = mutableListOf<String>()
                     artMp = try {
                         if (appId == null) appId = DiscordApi.ensureAppId(token, prefs.appId).also { prefs.appId = it }
-                        // YouTube: acha o vídeo pelo título/canal e usa a thumbnail pública.
-                        val yt = if (!listening && YouTubeThumb.ehYouTube(m.pkg)) {
-                            YouTubeThumb.videoId(m.title, m.artist)?.also { ytId = it }
-                                ?.let { runCatching { DiscordApi.externalAsset(token, appId!!, YouTubeThumb.thumb(it)) }.getOrNull() }
-                        } else null
-                        val url = m.artUrl
-                        yt
-                            ?: (if (url != null) runCatching { DiscordApi.externalAsset(token, appId!!, url) }.getOrNull() else null)
-                            ?: m.art?.let { DiscordApi.imageRef(token, appId!!, with(MediaReader) { it.toPng() }) }
+                        var ref: String? = null
+
+                        // YouTube: acha o vídeo e usa a thumbnail pública, quadrada.
+                        if (!listening && YouTubeThumb.ehYouTube(m.pkg)) {
+                            val r = YouTubeThumb.achar(m.title, m.artist, m.mediaId, prefs.youtubeApiKey)
+                            passos += r.diag
+                            r.id?.let { id ->
+                                ytId = id
+                                val thumb = YouTubeThumb.thumbQuadrada(id)
+                                ref = runCatching { DiscordApi.externalAsset(token, appId!!, thumb) }
+                                    .onFailure { passos += "proxy da thumb: ${it.message?.take(60)}" }
+                                    .getOrNull()
+                            }
+                        }
+                        // Link de capa que o próprio app fornece.
+                        if (ref == null && m.artUrl != null) {
+                            ref = runCatching { DiscordApi.externalAsset(token, appId!!, GameArt.quadrado(m.artUrl)) }
+                                .onFailure { passos += "proxy da capa: ${it.message?.take(60)}" }
+                                .getOrNull()
+                            if (ref != null) passos += "capa pelo link do app"
+                        }
+                        // Imagem pronta (só hospeda para o dono do aplicativo).
+                        if (ref == null && m.art != null) {
+                            ref = runCatching { DiscordApi.imageRef(token, appId!!, with(MediaReader) { m.art.toPng() }) }
+                                .onFailure { passos += "imagem: ${it.message?.take(60)}" }
+                                .getOrNull()
+                            if (ref != null) passos += "capa pela imagem do app"
+                        }
+                        if (ref == null && m.artUrl == null && m.art == null && ytId == null) passos += "o app não mandou capa"
+                        ref
                     } catch (e: Exception) {
-                        _imageError.value = e.message?.take(120)
+                        passos += e.message?.take(80) ?: "erro"
                         null
                     }
-                    if (artMp != null) _imageError.value = null
+                    if (artMp != null) passos += "ok: ${artMp!!.take(40)}"
+                    _mediaDiag.value = passos.joinToString(" · ")
+                    _imageError.value = if (artMp == null) passos.lastOrNull() else null
                 }
 
                 // Reenvia quando muda a faixa, o play/pause, a opção de nome, a capa
                 // ou quando a pessoa pula para outro ponto (barra fora de sincronia).
-                val mode = if (listening) prefs.musicNameMode else -1
+                val mode = (if (listening) prefs.musicNameMode else -1) * 10 + (if (prefs.officialAppIcon) 1 else 0)
                 val now = System.currentTimeMillis()
                 val pulou = m.playing && lastKey != null && kotlin.math.abs((now - sentStart) - m.positionMs) > 4_000
                 val key = "${m.trackKey}|${m.playing}|$mode|$artMp"
@@ -269,7 +297,9 @@ class PresenceService : Service() {
                     sentStart = start
                     val end = if (m.playing && m.durationMs > 0) start + m.durationMs else null
 
-                    val app = m.appLabel
+                    // Sem o ícone oficial, o nome leva um caractere invisível para o Discord
+                    // não trocar pela versão oficial do app (que ignora a nossa capa).
+                    val app = if (prefs.officialAppIcon) m.appLabel else m.appLabel + "\u200B"
                     val (nome, detalhes, estado) = if (!listening) {
                         Triple(app, m.title, m.artist)
                     } else when (mode) {
@@ -287,7 +317,7 @@ class PresenceService : Service() {
                             startTimestamp = if (m.playing) start else null,
                             endTimestamp = end,
                             largeImage = artMp,
-                            largeText = m.album ?: app,
+                            largeText = m.album ?: m.appLabel,
                             applicationId = if (artMp != null || ytId != null) appId else null,
                             buttons = ytId?.let { listOf("Assistir no YouTube" to YouTubeThumb.watch(it)) } ?: emptyList(),
                         )
@@ -367,7 +397,7 @@ class PresenceService : Service() {
                     // Capa do jogo, uma vez por jogo.
                     val capa = if (jogo?.icone != null && universo != null && token != null && id != null) {
                         capas.getOrPut(universo) {
-                            runCatching { DiscordApi.externalAsset(token, id, jogo.icone) }.getOrNull()
+                            runCatching { DiscordApi.externalAsset(token, id, GameArt.quadrado(jogo.icone)) }.getOrNull()
                         }
                     } else null
 
@@ -418,6 +448,7 @@ class PresenceService : Service() {
         _detected.value = null
         _imageError.value = null
         _roblox.value = false
+        _mediaDiag.value = null
         if (!fatal) _status.value = "Desligado"
         super.onDestroy()
     }

@@ -77,7 +77,7 @@ fun PresetsScreen(title: String, groups: List<PresetGroup>, onBack: () -> Unit) 
             try {
                 val appId = DiscordApi.ensureAppId(token, prefs.appId).also { prefs.appId = it }
                 appIdUsado = appId
-                val url = prefs.presetImage(preset.name) ?: GameArt.discordCover(preset)
+                val url = prefs.presetImage(preset.name)?.let { GameArt.quadrado(it) } ?: GameArt.discordCover(preset)
                 capa = if (url != null) {
                     DiscordApi.externalAsset(token, appId, url)
                 } else {
@@ -184,7 +184,7 @@ private fun PresetRow(
     LaunchedEffect(preset.name, custom) {
         if (custom == null) capa = GameArt.listCover(preset)
     }
-    val url = custom ?: capa
+    val url = (custom ?: capa)?.let { GameArt.miniatura(it) }
 
     Row(
         Modifier.fillMaxWidth().glass(16.dp).clickable(onClick = onClick).padding(12.dp),

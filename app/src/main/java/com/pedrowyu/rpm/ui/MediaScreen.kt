@@ -40,6 +40,7 @@ fun MediaScreen(title: String, listening: Boolean, onBack: () -> Unit) {
     val detected by PresenceService.detected.collectAsState()
     val status by PresenceService.status.collectAsState()
     val imageError by PresenceService.imageError.collectAsState()
+    val mediaDiag by PresenceService.mediaDiag.collectAsState()
 
     var hasAccess by remember { mutableStateOf(MediaReader.hasAccess(context)) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -139,6 +140,10 @@ fun MediaScreen(title: String, listening: Boolean, onBack: () -> Unit) {
                 if (listening) {
                     NomeNaMusica()
                 }
+                IconeOficial()
+                if (!listening) {
+                    ChaveYouTube()
+                }
 
                 if (!mediaOn) {
                     GradientButton(
@@ -148,8 +153,12 @@ fun MediaScreen(title: String, listening: Boolean, onBack: () -> Unit) {
                     )
                 } else {
                     StatusPill(detected?.let { "No perfil: $it" } ?: status, RpmColors.Online)
-                    imageError?.let {
-                        Text("Capa: $it", color = RpmColors.Danger, style = MaterialTheme.typography.bodySmall)
+                    mediaDiag?.let {
+                        Text(
+                            "capa · $it",
+                            color = if (imageError != null) RpmColors.Danger else RpmColors.Muted,
+                            style = MaterialTheme.typography.labelSmall,
+                        )
                     }
                     GhostButton("Desligar", { PresenceService.stop(context) }, Modifier.fillMaxWidth(), icon = Icons.Rounded.Close)
                 }
@@ -202,6 +211,58 @@ private fun NomeNaMusica() {
             }
         }
         Text("Muda na hora, mesmo com a música tocando.", style = MaterialTheme.typography.labelSmall, color = RpmColors.Muted)
+    }
+}
+
+/** Liga/desliga o ícone oficial do app ao lado do nome. */
+@Composable
+private fun IconeOficial() {
+    val context = LocalContext.current
+    val prefs = remember { com.pedrowyu.rpm.data.Prefs(context) }
+    var oficial by remember { mutableStateOf(prefs.officialAppIcon) }
+    SectionCard("Ícone oficial do app") {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (oficial)
+                    "Ligado: o Discord mostra o ícone do YouTube/Spotify ao lado do nome, mas costuma ignorar a capa (aparece \"?\")."
+                else
+                    "Desligado: a capa/thumbnail aparece. O ícone pequeno do app ao lado do nome some.",
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted,
+            )
+            Spacer(Modifier.width(12.dp))
+            Switch(
+                checked = oficial,
+                onCheckedChange = { oficial = it; prefs.officialAppIcon = it },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = RpmColors.OnGold, checkedTrackColor = RpmColors.Gold,
+                    uncheckedThumbColor = RpmColors.Muted, uncheckedTrackColor = RpmColors.GlassStrong,
+                    uncheckedBorderColor = RpmColors.Outline,
+                ),
+            )
+        }
+    }
+}
+
+/** Chave opcional da API oficial do YouTube (mais precisa que a busca). */
+@Composable
+private fun ChaveYouTube() {
+    val context = LocalContext.current
+    val prefs = remember { com.pedrowyu.rpm.data.Prefs(context) }
+    var aberto by remember { mutableStateOf(false) }
+    var chave by remember { mutableStateOf(prefs.youtubeApiKey) }
+    SectionCard("API do YouTube (opcional)") {
+        Text(
+            "Sem chave, o RPM acha o vídeo buscando pelo título. Com uma chave da YouTube Data API v3 " +
+                "(grátis no Google Cloud), a busca fica mais precisa. Cada chave tem um limite diário de buscas.",
+            style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted,
+        )
+        if (!aberto) {
+            GhostButton(if (chave.isBlank()) "Adicionar chave" else "Trocar chave", { aberto = true }, Modifier.fillMaxWidth())
+        } else {
+            RpmTextField(chave, { chave = it.trim() }, "Chave da API")
+            GhostButton("Salvar", { prefs.youtubeApiKey = chave; aberto = false }, Modifier.fillMaxWidth())
+        }
     }
 }
 

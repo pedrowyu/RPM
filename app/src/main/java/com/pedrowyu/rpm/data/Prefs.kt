@@ -41,6 +41,20 @@ class Prefs(context: Context) {
         get() = p.getBoolean("roblox_detail", true)
         set(v) = p.edit().putBoolean("roblox_detail", v).apply()
 
+    /**
+     * true: usa o nome exato do app ("YouTube", "Spotify"), que o Discord reconhece e
+     * mostra com o ícone oficial, mas aí ele ignora a nossa imagem (aparece "?").
+     * false (padrão): nome sem casar com o app oficial, e a capa aparece.
+     */
+    var officialAppIcon: Boolean
+        get() = p.getBoolean("official_icon", false)
+        set(v) = p.edit().putBoolean("official_icon", v).apply()
+
+    /** Chave opcional da YouTube Data API v3 (a pessoa cria a dela no Google Cloud). */
+    var youtubeApiKey: String
+        get() = p.getString("yt_key", "").orEmpty()
+        set(v) = p.edit().putString("yt_key", v.trim()).apply()
+
     var selectedApps: Set<String>
         get() = p.getStringSet("auto_apps", emptySet())?.toSet() ?: emptySet()
         set(v) = p.edit().putStringSet("auto_apps", v).apply()
