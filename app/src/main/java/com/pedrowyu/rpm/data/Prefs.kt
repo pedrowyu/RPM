@@ -22,6 +22,13 @@ class Prefs(context: Context) {
         p.edit().apply { if (url.isNullOrBlank()) remove("img_$name") else putString("img_$name", url.trim()) }.apply()
     }
 
+    /** Logo escolhida pelo usuário para uma plataforma (Xbox, PlayStation…). */
+    fun platformImage(platform: String): String? = p.getString("plat_$platform", null)?.ifBlank { null }
+
+    fun setPlatformImage(platform: String, url: String?) {
+        p.edit().apply { if (url.isNullOrBlank()) remove("plat_$platform") else putString("plat_$platform", url.trim()) }.apply()
+    }
+
     var selectedApps: Set<String>
         get() = p.getStringSet("auto_apps", emptySet())?.toSet() ?: emptySet()
         set(v) = p.edit().putStringSet("auto_apps", v).apply()

@@ -49,39 +49,51 @@ fun PresetsScreen(title: String, groups: List<PresetGroup>, onBack: () -> Unit) 
     var preparando by remember { mutableStateOf(false) }
     var erroImagem by remember { mutableStateOf<String?>(null) }
     var editando by remember { mutableStateOf<Preset?>(null) }
+    var editandoPlataforma by remember { mutableStateOf<String?>(null) }
     var versao by remember { mutableIntStateOf(0) }   // força recarregar depois de trocar imagem
 
     /** Ativa o preset e, em seguida, acrescenta a imagem quando houver. */
-    fun ativar(preset: Preset) {
+    fun ativar(preset: Preset, plataforma: String) {
         active = preset.name
         erroImagem = null
-        PresenceService.start(context, preset.toActivity())
+        // Vai de imediato com o nome da plataforma; a imagem entra logo depois.
+        PresenceService.start(context, preset.toActivity().copy(smallText = plataforma))
         val token = TokenStore(context).get() ?: return
         scope.launch {
             preparando = true
-            val resultado = try {
+            var grande: String? = null
+            var pequena: String? = null
+            var appIdUsado: String? = null
+            try {
                 val appId = DiscordApi.ensureAppId(token, prefs.appId).also { prefs.appId = it }
+                appIdUsado = appId
+
                 val url = prefs.presetImage(preset.name)
                     ?: preset.imageUrl
                     ?: SteamArt.headerUrl(preset.name)
                 val png = if (url == null) preset.packageName?.let { AppDetector(context).iconPng(it) } else null
-                when {
-                    url != null -> appId to DiscordApi.externalAsset(token, appId, url)
-                    png != null -> appId to DiscordApi.imageRef(token, appId, png)
+                grande = when {
+                    url != null -> DiscordApi.externalAsset(token, appId, url)
+                    png != null -> DiscordApi.imageRef(token, appId, png)
                     else -> null
+                }
+                // Logo da plataforma, quando o usuário tiver definido uma.
+                prefs.platformImage(plataforma)?.let {
+                    pequena = runCatching { DiscordApi.externalAsset(token, appId, it) }.getOrNull()
                 }
             } catch (e: Exception) {
                 erroImagem = e.message?.take(140)
-                null
             }
             preparando = false
-            if (resultado != null && active == preset.name) {
+            if ((grande != null || pequena != null) && active == preset.name) {
                 PresenceService.start(
                     context,
                     preset.toActivity().copy(
-                        largeImage = resultado.second,
+                        largeImage = grande,
                         largeText = preset.name,
-                        applicationId = resultado.first,
+                        smallImage = pequena,
+                        smallText = plataforma,
+                        applicationId = appIdUsado,
                     ),
                 )
             }
@@ -89,14 +101,29 @@ fun PresetsScreen(title: String, groups: List<PresetGroup>, onBack: () -> Unit) 
     }
 
     editando?.let { preset ->
-        ImagemDialog(
-            preset = preset,
+        LinkDialog(
+            titulo = "Imagem de ${preset.name}",
+            descricao = "Cole o link de uma imagem (termina em .png ou .jpg). Deixe vazio para voltar ao padrão.",
             atual = prefs.presetImage(preset.name),
             onFechar = { editando = null },
             onSalvar = { link ->
                 prefs.setPresetImage(preset.name, link)
                 versao++
                 editando = null
+            },
+        )
+    }
+
+    editandoPlataforma?.let { plataforma ->
+        LinkDialog(
+            titulo = "Logo de $plataforma",
+            descricao = "Cole o link da logo desta plataforma. Ela aparece como ícone pequeno na presença de todos os jogos do grupo.",
+            atual = prefs.platformImage(plataforma),
+            onFechar = { editandoPlataforma = null },
+            onSalvar = { link ->
+                prefs.setPlatformImage(plataforma, link)
+                versao++
+                editandoPlataforma = null
             },
         )
     }
@@ -108,7 +135,7 @@ fun PresetsScreen(title: String, groups: List<PresetGroup>, onBack: () -> Unit) 
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Text(
-                "Toque para ativar. Toque na capa para trocar a imagem.",
+                "Toque para ativar. Toque na capa para trocar a imagem, ou no nome da plataforma para definir a logo dela.",
                 color = RpmColors.Muted, style = MaterialTheme.typography.bodyMedium,
             )
             if (running) {
@@ -129,14 +156,20 @@ fun PresetsScreen(title: String, groups: List<PresetGroup>, onBack: () -> Unit) 
 
             groups.forEach { group ->
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SectionLabel(group.title)
+                    key(group.title, versao) {
+                        CabecalhoPlataforma(
+                            titulo = group.title,
+                            logo = prefs.platformImage(group.title),
+                            onTrocarLogo = { editandoPlataforma = group.title },
+                        )
+                    }
                     group.presets.forEach { preset ->
                         key(preset.name, versao) {
                             PresetRow(
                                 preset = preset,
                                 isActive = active == preset.name,
                                 custom = prefs.presetImage(preset.name),
-                                onClick = { ativar(preset) },
+                                onClick = { ativar(preset, group.title) },
                                 onTrocarImagem = { editando = preset },
                             )
                         }
@@ -213,18 +246,44 @@ private fun PresetRow(
 }
 
 @Composable
-private fun ImagemDialog(preset: Preset, atual: String?, onFechar: () -> Unit, onSalvar: (String?) -> Unit) {
+private fun CabecalhoPlataforma(titulo: String, logo: String?, onTrocarLogo: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onTrocarLogo),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (logo != null) {
+            AsyncImage(
+                logo, null,
+                Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)),
+                contentScale = ContentScale.Fit,
+            )
+            Spacer(Modifier.width(8.dp))
+        }
+        SectionLabel(titulo)
+        Spacer(Modifier.width(8.dp))
+        Text(
+            if (logo == null) "definir logo" else "trocar",
+            style = MaterialTheme.typography.labelSmall, color = RpmColors.Gold,
+        )
+    }
+}
+
+@Composable
+private fun LinkDialog(
+    titulo: String,
+    descricao: String,
+    atual: String?,
+    onFechar: () -> Unit,
+    onSalvar: (String?) -> Unit,
+) {
     var link by remember { mutableStateOf(atual.orEmpty()) }
     AlertDialog(
         onDismissRequest = onFechar,
         containerColor = RpmColors.BgElev,
-        title = { Text("Imagem de ${preset.name}") },
+        title = { Text(titulo) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    "Cole o link de uma imagem (termina em .png ou .jpg). Deixe vazio para voltar ao padrão.",
-                    style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted,
-                )
+                Text(descricao, style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
                 RpmTextField(link, { link = it }, "Link da imagem")
             }
         },
