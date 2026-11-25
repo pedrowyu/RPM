@@ -41,11 +41,7 @@ object DiscordApi {
     private val client = OkHttpClient()
     private val JSON = "application/json".toMediaType()
 
-    /**
-     * Application ID usado por padrão para processar imagens no proxy do Discord,
-     * para o app funcionar sem configuração. Pode ser trocado em Ajustes.
-     */
-    const val DEFAULT_APP_ID = "1282538963492634724"
+
 
     private const val UA =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
@@ -173,6 +169,48 @@ object DiscordApi {
             val path = arr.getJSONObject(0).getString("external_asset_path")
             "mp:$path"
         }
+    }
+
+
+    /** Aplicativos Discord que a conta já possui (usados como host das imagens). */
+    suspend fun listApplications(token: String): List<String> = withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+            .url("https://discord.com/api/v9/applications")
+            .header("Authorization", token)
+            .header("User-Agent", UA)
+            .header("X-Super-Properties", superProperties)
+            .build()
+        client.newCall(request).execute().use { r ->
+            if (!r.isSuccessful) return@withContext emptyList()
+            val arr = org.json.JSONArray(r.body?.string().orEmpty())
+            (0 until arr.length()).mapNotNull { arr.optJSONObject(it)?.optString("id")?.ifBlank { null } }
+        }
+    }
+
+    /** Cria um aplicativo na conta do usuário, só para hospedar as imagens. */
+    suspend fun createApplication(token: String, name: String): String = withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+            .url("https://discord.com/api/v9/applications")
+            .header("Authorization", token)
+            .header("User-Agent", UA)
+            .header("X-Super-Properties", superProperties)
+            .post(JSONObject().put("name", name).toString().toRequestBody(JSON))
+            .build()
+        client.newCall(request).execute().use { r ->
+            val raw = r.body?.string().orEmpty()
+            require(r.isSuccessful) { "Não consegui criar o aplicativo (HTTP ${r.code})" }
+            JSONObject(raw).getString("id")
+        }
+    }
+
+    /**
+     * Devolve um application_id válido: o que já estiver salvo, senão um da conta,
+     * senão cria um novo. É o que faz as imagens funcionarem sem configuração.
+     */
+    suspend fun ensureAppId(token: String, saved: String): String {
+        if (saved.isNotBlank()) return saved
+        listApplications(token).firstOrNull()?.let { return it }
+        return createApplication(token, "RPM")
     }
 
     private fun JSONObject.str(key: String): String? =

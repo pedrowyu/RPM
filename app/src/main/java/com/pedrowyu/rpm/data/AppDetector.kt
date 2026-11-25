@@ -35,6 +35,23 @@ class AppDetector(private val context: Context) {
         return Foreground(pkg, label)
     }
 
+    /** Todos os apps com ícone na gaveta, em ordem alfabética. */
+    fun installedApps(): List<InstalledApp> {
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        return pm.queryIntentActivities(intent, 0)
+            .asSequence()
+            .map { it.activityInfo.packageName }
+            .distinct()
+            .filter { it != context.packageName }
+            .map { InstalledApp(it, runCatching {
+                pm.getApplicationLabel(pm.getApplicationInfo(it, 0)).toString()
+            }.getOrDefault(it)) }
+            .sortedBy { it.label.lowercase() }
+            .toList()
+    }
+
+    data class InstalledApp(val packageName: String, val label: String)
+
     private fun isLauncher(pkg: String): Boolean {
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
         val def = pm.resolveActivity(intent, 0)?.activityInfo?.packageName

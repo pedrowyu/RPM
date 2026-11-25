@@ -136,11 +136,14 @@ class PresenceService : Service() {
     /** Loop que troca a presença conforme o app aberto. */
     private fun startAutoLoop(gw: DiscordGateway) {
         val detector = AppDetector(this)
+        val prefs = Prefs(this)
         autoJob = scope.launch {
             var last: String? = null
             while (isActive) {
                 val fg = runCatching { detector.current() }.getOrNull()
-                val label = fg?.label
+                // Lista vazia = qualquer app; com itens, só os escolhidos.
+                val allowed = prefs.selectedApps
+                val label = fg?.takeIf { allowed.isEmpty() || it.packageName in allowed }?.label
                 if (label != last) {
                     last = label
                     _detected.value = label
@@ -162,12 +165,13 @@ class PresenceService : Service() {
     private fun startMediaLoop(gw: DiscordGateway, listening: Boolean) {
         val reader = MediaReader(this)
         val token = TokenStore(this).get()
-        val appId = Prefs(this).effectiveAppId
+        val prefs = Prefs(this)
 
         autoJob = scope.launch {
             var lastKey: String? = null
             var artTrack: String? = null
             var artMp: String? = null
+            var appId: String? = null
 
             while (isActive) {
                 val m = reader.active()
@@ -185,8 +189,9 @@ class PresenceService : Service() {
                 if (token != null && m.art != null && m.trackKey != artTrack) {
                     artTrack = m.trackKey
                     artMp = runCatching {
+                        if (appId == null) appId = DiscordApi.ensureAppId(token, prefs.appId).also { prefs.appId = it }
                         val url = DiscordApi.uploadImage(with(MediaReader) { m.art.toPng() }, "art.png")
-                        DiscordApi.externalAsset(token, appId, url)
+                        DiscordApi.externalAsset(token, appId!!, url)
                     }.getOrNull()
                 }
 
