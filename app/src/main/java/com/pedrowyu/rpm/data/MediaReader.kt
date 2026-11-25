@@ -38,7 +38,8 @@ class MediaReader(private val context: Context) {
     var diag: String = "ainda não verificado"
         private set
 
-    fun active(): Playing? = try {
+    fun active(): Playing? {
+      return try {
         val msm = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
         val component = ComponentName(context, RpmNotificationListener::class.java)
         val controllers = msm.getActiveSessions(component)
@@ -80,12 +81,13 @@ class MediaReader(private val context: Context) {
                 ?: md.getBitmap(MediaMetadata.METADATA_KEY_ART)
                 ?: md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON),
         )
-    } catch (e: SecurityException) {
+      } catch (e: SecurityException) {
         diag = "sem permissão de notificações"
         null
-    } catch (e: Exception) {
+      } catch (e: Exception) {
         diag = "erro: ${e.javaClass.simpleName}"
         null
+      }
     }
 
     private fun label(pkg: String): String = runCatching {
