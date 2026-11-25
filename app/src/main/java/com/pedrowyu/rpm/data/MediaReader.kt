@@ -34,22 +34,37 @@ class MediaReader(private val context: Context) {
 
     private val pm = context.packageManager
 
-    fun active(): Playing? = runCatching {
+    /** Última explicação de por que não há mídia, para mostrar na tela. */
+    var diag: String = "ainda não verificado"
+        private set
+
+    fun active(): Playing? = try {
         val msm = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
         val component = ComponentName(context, RpmNotificationListener::class.java)
         val controllers = msm.getActiveSessions(component)
-        if (controllers.isEmpty()) return null
+        if (controllers.isEmpty()) {
+            diag = "nenhuma sessão de mídia ativa"
+            return null
+        }
 
         // Prefere a sessão que está realmente tocando.
         val c = controllers.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
             ?: controllers.first()
 
-        val md = c.metadata ?: return null
+        val md = c.metadata
+        if (md == null) {
+            diag = "${c.packageName}: sem metadados"
+            return null
+        }
         val title = md.getString(MediaMetadata.METADATA_KEY_TITLE)
             ?: md.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
-            ?: return null
+        if (title == null) {
+            diag = "${c.packageName}: sem título"
+            return null
+        }
 
         val state = c.playbackState
+        diag = "${controllers.size} sessão(ões)"
         Playing(
             pkg = c.packageName,
             appLabel = label(c.packageName),
@@ -65,7 +80,13 @@ class MediaReader(private val context: Context) {
                 ?: md.getBitmap(MediaMetadata.METADATA_KEY_ART)
                 ?: md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON),
         )
-    }.getOrNull()
+    } catch (e: SecurityException) {
+        diag = "sem permissão de notificações"
+        null
+    } catch (e: Exception) {
+        diag = "erro: ${e.javaClass.simpleName}"
+        null
+    }
 
     private fun label(pkg: String): String = runCatching {
         pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()

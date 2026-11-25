@@ -28,6 +28,7 @@ import androidx.core.graphics.drawable.toBitmap
 import coil.compose.AsyncImage
 import com.pedrowyu.rpm.data.AppDetector
 import com.pedrowyu.rpm.data.DiscordApi
+import com.pedrowyu.rpm.data.PlatformBadge
 import com.pedrowyu.rpm.data.Prefs
 import com.pedrowyu.rpm.data.Preset
 import com.pedrowyu.rpm.data.PresetGroup
@@ -77,10 +78,12 @@ fun PresetsScreen(title: String, groups: List<PresetGroup>, onBack: () -> Unit) 
                     png != null -> DiscordApi.imageRef(token, appId, png)
                     else -> null
                 }
-                // Logo da plataforma, quando o usuário tiver definido uma.
-                prefs.platformImage(plataforma)?.let {
-                    pequena = runCatching { DiscordApi.externalAsset(token, appId, it) }.getOrNull()
-                }
+                // Logo da plataforma: a do usuário, senão o emblema próprio do RPM.
+                val logo = prefs.platformImage(plataforma)
+                pequena = runCatching {
+                    if (logo != null) DiscordApi.externalAsset(token, appId, logo)
+                    else PlatformBadge.png(plataforma)?.let { DiscordApi.imageRef(token, appId, it) }
+                }.getOrNull()
             } catch (e: Exception) {
                 erroImagem = e.message?.take(140)
             }
@@ -247,6 +250,12 @@ private fun PresetRow(
 
 @Composable
 private fun CabecalhoPlataforma(titulo: String, logo: String?, onTrocarLogo: () -> Unit) {
+    val emblema: ImageBitmap? = remember(titulo) {
+        if (logo != null) null
+        else PlatformBadge.png(titulo, 96)?.let {
+            android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size).asImageBitmap()
+        }
+    }
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onTrocarLogo),
         verticalAlignment = Alignment.CenterVertically,
@@ -258,11 +267,14 @@ private fun CabecalhoPlataforma(titulo: String, logo: String?, onTrocarLogo: () 
                 contentScale = ContentScale.Fit,
             )
             Spacer(Modifier.width(8.dp))
+        } else if (emblema != null) {
+            Image(emblema, null, Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)))
+            Spacer(Modifier.width(8.dp))
         }
         SectionLabel(titulo)
         Spacer(Modifier.width(8.dp))
         Text(
-            if (logo == null) "definir logo" else "trocar",
+            if (logo == null) "trocar logo" else "trocar",
             style = MaterialTheme.typography.labelSmall, color = RpmColors.Gold,
         )
     }

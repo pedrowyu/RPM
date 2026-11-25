@@ -52,11 +52,13 @@ fun MediaScreen(title: String, listening: Boolean, onBack: () -> Unit) {
 
     // Prévia do que está tocando, atualizada enquanto a tela está aberta.
     var now by remember { mutableStateOf<MediaReader.Playing?>(null) }
+    var diag by remember { mutableStateOf("") }
     LaunchedEffect(hasAccess) {
         if (!hasAccess) return@LaunchedEffect
         val reader = MediaReader(context)
         while (true) {
             now = reader.active()
+            diag = reader.diag
             kotlinx.coroutines.delay(2_000)
         }
     }
@@ -104,6 +106,7 @@ fun MediaScreen(title: String, listening: Boolean, onBack: () -> Unit) {
                     val p = now
                     if (p == null) {
                         Text("Nada tocando. Abra seu app de música ou vídeo e dê play.", color = RpmColors.Muted)
+                        Text("diag · $diag", color = RpmColors.Muted, style = MaterialTheme.typography.labelSmall)
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(9.dp).clip(CircleShape).background(if (p.playing) RpmColors.Online else RpmColors.Idle))
