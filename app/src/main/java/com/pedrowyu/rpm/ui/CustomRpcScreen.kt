@@ -45,7 +45,8 @@ private class ImageState {
     var mp by mutableStateOf<String?>(null)
     var loading by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
-    fun clear() { preview = null; mp = null; error = null }
+    var step by mutableStateOf<String?>(null)
+    fun clear() { preview = null; mp = null; error = null; step = null }
 }
 
 @Composable
@@ -68,24 +69,35 @@ fun CustomRpcScreen(user: DiscordUser?, onBack: () -> Unit) {
     val small = remember { ImageState() }
 
     fun process(img: ImageState, link: String?, uri: Uri?) {
-        if (token == null) return
-        
-        img.loading = true; img.error = null
+        if (token == null) { img.error = "Sem token. Entre de novo."; return }
+
+        img.loading = true; img.error = null; img.mp = null
+        var stage = "início"
         scope.launch {
             try {
+                stage = "app do Discord"
                 val appId = DiscordApi.ensureAppId(token, prefs.appId).also { prefs.appId = it }
+                img.step = "1/3 app=$appId"
+
+                stage = "envio da imagem"
                 val url = when {
                     uri != null -> {
                         val bytes = context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
                         img.preview = uri.toString()
+                        img.step = "2/3 enviando ${bytes.size / 1024}KB…"
                         DiscordApi.uploadImage(bytes, "image.png")
                     }
                     !link.isNullOrBlank() -> { img.preview = link; link }
-                    else -> return@launch
+                    else -> { img.loading = false; return@launch }
                 }
-                img.mp = DiscordApi.externalAsset(token, appId, url)
+                img.step = "2/3 url=${url.take(42)}"
+
+                stage = "proxy do Discord"
+                val mp = DiscordApi.externalAsset(token, appId, url)
+                img.mp = mp
+                img.step = "3/3 ${mp.take(48)}"
             } catch (e: Exception) {
-                img.error = e.message ?: "Falha na imagem"
+                img.error = "Falhou em $stage: ${e.message ?: e.javaClass.simpleName}"
                 img.mp = null
             } finally {
                 img.loading = false
@@ -193,6 +205,7 @@ private fun ImageRow(label: String, img: ImageState, onPick: (link: String?, uri
                 GhostButton("Limpar", { img.clear(); link = "" }, color = RpmColors.Danger)
             }
         }
+        img.step?.let { Text(it, color = RpmColors.Muted, style = MaterialTheme.typography.labelSmall) }
         img.error?.let { Text(it, color = RpmColors.Danger, style = MaterialTheme.typography.bodySmall) }
         if (img.mp != null) Text("Imagem pronta ✓", color = RpmColors.Online, style = MaterialTheme.typography.bodySmall)
     }

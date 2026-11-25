@@ -144,7 +144,7 @@ object DiscordApi {
         val request = Request.Builder().url("https://catbox.moe/user/api.php").post(body).build()
         client.newCall(request).execute().use { r ->
             val url = r.body?.string()?.trim().orEmpty()
-            check(r.isSuccessful && url.startsWith("http")) { "Falha ao enviar a imagem" }
+            check(r.isSuccessful && url.startsWith("http")) { "catbox HTTP ${r.code}: ${url.take(90)}" }
             url
         }
     }
@@ -162,9 +162,7 @@ object DiscordApi {
             .build()
         client.newCall(request).execute().use { r ->
             val raw = r.body?.string().orEmpty()
-            require(r.isSuccessful) {
-                if (r.code == 404) "ID do aplicativo inválido" else "Discord recusou a imagem (HTTP ${r.code})"
-            }
+            require(r.isSuccessful) { "proxy HTTP ${r.code}: ${raw.take(90)}" }
             val arr = org.json.JSONArray(raw)
             val path = arr.getJSONObject(0).getString("external_asset_path")
             "mp:$path"
@@ -198,7 +196,7 @@ object DiscordApi {
             .build()
         client.newCall(request).execute().use { r ->
             val raw = r.body?.string().orEmpty()
-            require(r.isSuccessful) { "Não consegui criar o aplicativo (HTTP ${r.code})" }
+            require(r.isSuccessful) { "criar app HTTP ${r.code}: ${raw.take(90)}" }
             JSONObject(raw).getString("id")
         }
     }
