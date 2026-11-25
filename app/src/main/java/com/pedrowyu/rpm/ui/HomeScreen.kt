@@ -32,6 +32,7 @@ import com.pedrowyu.rpm.data.DiscordUser
 import com.pedrowyu.rpm.data.Presets
 import com.pedrowyu.rpm.service.PresenceService
 import com.pedrowyu.rpm.ui.theme.RpmColors
+import kotlinx.coroutines.launch
 
 private sealed interface Route {
     object Home : Route
@@ -160,6 +161,9 @@ private fun SettingsScreen(user: DiscordUser?, onLogout: () -> Unit, onBack: () 
     val context = LocalContext.current
     val prefs = remember { com.pedrowyu.rpm.data.Prefs(context) }
     var appId by remember { mutableStateOf(prefs.appId) }
+    var procurando by remember { mutableStateOf(false) }
+    var aviso by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
 
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         TopBar("Ajustes", onBack)
@@ -180,14 +184,62 @@ private fun SettingsScreen(user: DiscordUser?, onLogout: () -> Unit, onBack: () 
                     icon = Icons.AutoMirrored.Rounded.ExitToApp, color = RpmColors.Danger)
             }
 
-            SectionCard("Imagens (avançado)") {
+            SectionCard("Imagens") {
                 Text(
-                        "O RPM cria sozinho um aplicativo chamado \"RPM Rich Presence\" na sua conta para hospedar as imagens. Não coloque aqui o ID de um bot ou app seu: o RPM troca a foto do aplicativo usado.",
+                    if (appId.isNotBlank()) "Usando o aplicativo \"${com.pedrowyu.rpm.data.DiscordApi.APP_NAME}\" ($appId)."
+                    else "Para mostrar capas, thumbnails e imagens, o RPM precisa de um aplicativo só dele na sua conta. " +
+                        "O Discord pede captcha para criar, então é feito uma vez pelo navegador:",
                     style = MaterialTheme.typography.bodySmall,
-                    color = RpmColors.Muted,
+                    color = if (appId.isNotBlank()) RpmColors.Online else RpmColors.Muted,
+                )
+                if (appId.isBlank()) {
+                    Text(
+                        "1. Toque em Abrir site do Discord e entre na sua conta.\n" +
+                            "2. Toque em New Application.\n" +
+                            "3. Dê exatamente o nome: ${com.pedrowyu.rpm.data.DiscordApi.APP_NAME}\n" +
+                            "4. Aceite, resolva o captcha e volte aqui.\n" +
+                            "5. Toque em Procurar aplicativo.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    GhostButton(
+                        "Abrir site do Discord",
+                        {
+                            context.startActivity(
+                                android.content.Intent(
+                                    android.content.Intent.ACTION_VIEW,
+                                    android.net.Uri.parse("https://discord.com/developers/applications"),
+                                )
+                            )
+                        },
+                        Modifier.fillMaxWidth(),
+                    )
+                }
+                GradientButton(
+                    if (procurando) "Procurando…" else "Procurar aplicativo",
+                    {
+                        val token = com.pedrowyu.rpm.data.TokenStore(context).get()
+                        if (token != null && !procurando) {
+                            procurando = true
+                            scope.launch {
+                                val achado = runCatching {
+                                    com.pedrowyu.rpm.data.DiscordApi.listApplications(token)
+                                        .firstOrNull { it.second == com.pedrowyu.rpm.data.DiscordApi.APP_NAME }?.first
+                                }.getOrNull()
+                                if (achado != null) { prefs.appId = achado; appId = achado; aviso = null }
+                                else aviso = "Não achei um aplicativo com o nome exato \"${com.pedrowyu.rpm.data.DiscordApi.APP_NAME}\"."
+                                procurando = false
+                            }
+                        }
+                    },
+                    Modifier.fillMaxWidth(),
+                )
+                aviso?.let { Text(it, color = RpmColors.Danger, style = MaterialTheme.typography.bodySmall) }
+                Text(
+                    "Avançado: colar um ID manualmente. Não use o ID de um bot ou app seu, porque o RPM troca a foto do aplicativo usado.",
+                    style = MaterialTheme.typography.labelSmall, color = RpmColors.Muted,
                 )
                 RpmTextField(appId, { appId = it.filter { c -> c.isDigit() } }, "Application ID")
-                GradientButton("Salvar", { prefs.appId = appId }, Modifier.fillMaxWidth())
+                GhostButton("Salvar ID", { prefs.appId = appId }, Modifier.fillMaxWidth())
             }
 
             SectionCard("Sobre") {
@@ -196,7 +248,7 @@ private fun SettingsScreen(user: DiscordUser?, onLogout: () -> Unit, onBack: () 
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text("RPM · Rich Presence Mobile", fontWeight = FontWeight.SemiBold)
-                        Text("Versão 0.10.2", style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
+                        Text("Versão 0.10.3", style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
                     }
                 }
             }
