@@ -68,6 +68,7 @@ class PresenceService : Service() {
                 .putExtra("smallImage", a.smallImage)
                 .putExtra("smallText", a.smallText)
                 .putExtra("appId", a.applicationId)
+                .putExtra("platform", a.platform)
             ContextCompat.startForegroundService(context, intent)
         }
 
@@ -311,6 +312,7 @@ class PresenceService : Service() {
             smallImage = getStringExtra("smallImage"),
             smallText = getStringExtra("smallText"),
             applicationId = getStringExtra("appId"),
+            platform = getStringExtra("platform"),
         )
     }
 }

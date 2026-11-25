@@ -19,6 +19,8 @@ data class RpcActivity(
     val smallImage: String? = null,
     val smallText: String? = null,
     val applicationId: String? = null,
+    /** "xbox" ou "ps5": o Discord mostra "Jogando no Xbox/PlayStation" com a logo dele. */
+    val platform: String? = null,
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("name", name)
@@ -32,6 +34,7 @@ data class RpcActivity(
             put("timestamps", ts)
         }
         applicationId?.let { put("application_id", it) }
+        platform?.let { put("platform", it) }
         val assets = JSONObject()
         largeImage?.let { assets.put("large_image", it) }
         largeText?.let { assets.put("large_text", it) }
