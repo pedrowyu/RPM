@@ -196,13 +196,23 @@ private fun SettingsScreen(user: DiscordUser?, onLogout: () -> Unit, onBack: () 
                 GhostButton("Salvar", { prefs.appId = appId }, Modifier.fillMaxWidth())
             }
 
+            SectionCard("Idioma") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("auto" to "Automático", "pt" to "Português", "en" to "English").forEach { (m, nome) ->
+                        TextButton(onClick = { I18n.escolher(context, m) }) {
+                            Text(nome, color = if (I18n.modo == m) RpmColors.Gold else RpmColors.Muted, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+
             SectionCard("Sobre") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Info, null, tint = RpmColors.Gold)
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text("RPM · Rich Presence Mobile", fontWeight = FontWeight.SemiBold)
-                        Text("Versão 1.1.1", style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
+                        Text("Versão 1.2", style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
                     }
                 }
             }
