@@ -202,7 +202,7 @@ private fun SettingsScreen(user: DiscordUser?, onLogout: () -> Unit, onBack: () 
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text("RPM · Rich Presence Mobile", fontWeight = FontWeight.SemiBold)
-                        Text("Versão 1.0.6", style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
+                        Text("Versão 1.0.7", style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
                     }
                 }
             }

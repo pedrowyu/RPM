@@ -79,12 +79,17 @@ object DiscordApi {
         .build()
     private var fingerprint: String? = null
     private var buildNumber = 330000
+    private var buildAchado = false
+
+    /** Diferença entre o relógio do celular e o do Discord, em segundos (positivo = celular adiantado). */
+    @Volatile var desvioRelogio: Long = 0
+        private set
 
     /** Prepara a sessão como o site faz: cookies, impressão digital e versão atual do Discord. */
     private fun prepararSessao() {
         synchronized(cookies) { cookies.clear() }
         fingerprint = null
-        runCatching {
+        if (!buildAchado) runCatching {
             val html = authClient.newCall(Request.Builder().url("https://discord.com/login").header("User-Agent", UA).build())
                 .execute().use { it.body?.string().orEmpty() }
             // A versão (build) está num dos scripts da página.
@@ -92,7 +97,7 @@ object DiscordApi {
                 val src = authClient.newCall(Request.Builder().url("https://discord.com$js").header("User-Agent", UA).build())
                     .execute().use { it.body?.string().orEmpty() }
                 Regex("""build_?[nN]umber["']?\s*[:,]\s*["']?(\d{6,})""").find(src)?.let {
-                    buildNumber = it.groupValues[1].toInt(); return@runCatching
+                    buildNumber = it.groupValues[1].toInt(); buildAchado = true; return@runCatching
                 }
             }
         }
@@ -156,7 +161,7 @@ object DiscordApi {
         runCatching {
             // Depois do captcha a sessão tem que ser a mesma do pedido original.
             if (captcha == null) prepararSessao()
-            authClient.newCall(authRequest("login", body, captcha)).execute().use { parseLogin(it.code, it.body?.string().orEmpty()) }
+            authClient.newCall(authRequest("login", body, captcha)).execute().use { medirRelogio(it); parseLogin(it.code, it.body?.string().orEmpty()) }
         }.getOrElse { LoginResult.Error("Sem conexão. Confira sua internet.") }
     }
 
@@ -173,7 +178,7 @@ object DiscordApi {
             .put("gift_code_sha256", JSONObject.NULL)
         mfa.instanceId?.let { body.put("login_instance_id", it) }
         runCatching {
-            authClient.newCall(authRequest("mfa/$tipo", body, captcha)).execute().use { parseLogin(it.code, it.body?.string().orEmpty()) }
+            authClient.newCall(authRequest("mfa/$tipo", body, captcha)).execute().use { medirRelogio(it); parseLogin(it.code, it.body?.string().orEmpty()) }
         }.getOrElse { LoginResult.Error("Sem conexão. Confira sua internet.") }
     }
 
@@ -185,6 +190,14 @@ object DiscordApi {
                 if (!it.isSuccessful) error(json?.str("message") ?: "HTTP ${it.code}")
                 json?.str("phone") ?: "seu telefone"
             }
+        }
+    }
+
+    private fun medirRelogio(r: okhttp3.Response) {
+        r.headers.getDate("Date")?.let { servidor ->
+            // A resposta leva um tempo para chegar; desconta metade da ida e volta.
+            val meio = (r.receivedResponseAtMillis - r.sentRequestAtMillis) / 2
+            desvioRelogio = (System.currentTimeMillis() - meio - servidor.time) / 1000
         }
     }
 
@@ -218,7 +231,14 @@ object DiscordApi {
                 e.optJSONObject(k)?.optJSONArray("_errors")?.optJSONObject(0)?.str("message")
             }.firstOrNull()
         }
-        val message = detalhe ?: json.str("message") ?: "Não foi possível entrar (HTTP $code)."
+        var message = detalhe ?: json.str("message") ?: "Não foi possível entrar (HTTP $code)."
+        json.optInt("code").takeIf { it != 0 }?.let { message += " (erro $it)" }
+        // Código de 2 etapas recusado com o relógio fora: o autenticador gera o código errado.
+        if (kotlin.math.abs(desvioRelogio) >= 20 && json.toString().contains("60008")) {
+            val lado = if (desvioRelogio > 0) "adiantado" else "atrasado"
+            message += "\nO relógio do seu celular está ${kotlin.math.abs(desvioRelogio)} s $lado. " +
+                "Ative data e hora automáticas para os códigos funcionarem."
+        }
         return if (code == 400 || code == 401) LoginResult.InvalidCredentials(message) else LoginResult.Error(message)
     }
 
