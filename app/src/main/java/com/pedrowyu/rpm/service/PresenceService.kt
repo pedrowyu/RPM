@@ -15,7 +15,6 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.pedrowyu.rpm.MainActivity
 import com.pedrowyu.rpm.R
-import com.pedrowyu.rpm.data.AniList
 import com.pedrowyu.rpm.data.AnimeMatch
 import com.pedrowyu.rpm.data.AppDetector
 import com.pedrowyu.rpm.data.DiscordApi
@@ -61,8 +60,6 @@ class PresenceService : Service() {
         /** Passo a passo da capa/thumbnail, mostrado na tela de Vídeos/Músicas. */
         private val _mediaDiag = MutableStateFlow<String?>(null)
         val mediaDiag: StateFlow<String?> = _mediaDiag
-        private val _manga = MutableStateFlow(false)
-        val manga: StateFlow<Boolean> = _manga
 
         private const val CHANNEL = "presence"
         private const val NOTIF_ID = 1
@@ -88,12 +85,6 @@ class PresenceService : Service() {
 
         fun startAuto(context: Context) {
             val intent = Intent(context, PresenceService::class.java).putExtra("auto", true)
-            ContextCompat.startForegroundService(context, intent)
-        }
-
-        /** Mostra o mangá lido no Mihon (e forks), pelo rastreamento do AniList. */
-        fun startManga(context: Context) {
-            val intent = Intent(context, PresenceService::class.java).putExtra("manga", true)
             ContextCompat.startForegroundService(context, intent)
         }
 
@@ -149,16 +140,13 @@ class PresenceService : Service() {
         val isAuto = intent?.getBooleanExtra("auto", false) ?: false
         val isMedia = intent?.getBooleanExtra("media", false) ?: false
         val isRoblox = intent?.getBooleanExtra("roblox", false) ?: false
-        val isManga = intent?.getBooleanExtra("manga", false) ?: false
         _auto.value = isAuto
         _media.value = isMedia
         _roblox.value = isRoblox
-        _manga.value = isManga
         autoJob?.cancel()
         when {
             isAuto -> startAutoLoop(gw)
             isRoblox -> startRobloxLoop(gw)
-            isManga -> startMangaLoop(gw)
             isMedia -> startMediaLoop(gw, intent?.getBooleanExtra("listening", true) ?: true)
             else -> {
                 _detected.value = null
@@ -481,79 +469,6 @@ class PresenceService : Service() {
         }
     }
 
-    /**
-     * Mangás: quando um leitor (Mihon, Komikku, TachiyomiSY…) está aberto, mostra o
-     * mangá mais recente da lista "Lendo" do AniList, que o leitor atualiza sozinho.
-     */
-    private fun startMangaLoop(gw: DiscordGateway) {
-        val detector = AppDetector(this)
-        val prefs = Prefs(this)
-        val token = TokenStore(this).get()
-
-        autoJob = scope.launch {
-            var lastKey: String? = null
-            var desde = 0L
-            var appId: String? = null
-            var capaDe: String? = null
-            var capaRef: String? = null
-            var leitura: AniList.Leitura? = null
-            var consultaEm = 0L
-
-            while (isActive) {
-                val fg = runCatching { detector.current() }.getOrNull()
-                val leitor = fg?.takeIf { AppDetector.ehLeitorDeManga(it.packageName) }
-                if (leitor == null) {
-                    if (lastKey != null) { lastKey = null; gw.setPresence(null) }
-                    _detected.value = "Esperando você abrir o Mihon"
-                    delay(10_000)
-                    continue
-                }
-
-                val usuario = prefs.anilistUser
-                val agora = System.currentTimeMillis()
-                if (usuario.isNotBlank() && agora - consultaEm > 60_000) {
-                    leitura = runCatching { AniList.mangaAtual(usuario) }.getOrNull() ?: leitura
-                    consultaEm = agora
-                }
-                val l = leitura
-
-                val key = "${leitor.packageName}|${l?.obra?.titulo}|${l?.progresso}"
-                if (key != lastKey) {
-                    if (lastKey == null) desde = agora
-                    lastKey = key
-
-                    val capaUrl = l?.obra?.capa
-                    if (token != null && capaUrl != null && capaUrl != capaDe) {
-                        capaDe = capaUrl
-                        capaRef = runCatching {
-                            if (appId == null) appId = DiscordApi.ensureAppId(token, prefs.appId).also { prefs.appId = it }
-                            DiscordApi.externalAsset(token, appId!!, GameArt.preencher(capaUrl))
-                        }.getOrNull()
-                    }
-
-                    val capitulo = l?.let { x ->
-                        "Capítulo ${x.progresso}" + (x.obra.total?.let { " de $it" } ?: "")
-                    }
-                    _detected.value = l?.obra?.titulo ?: leitor.label
-                    gw.setPresence(
-                        RpcActivity(
-                            name = leitor.label,
-                            type = 0,
-                            details = l?.obra?.titulo ?: "Lendo mangá",
-                            state = capitulo,
-                            startTimestamp = desde,
-                            largeImage = if (l != null) capaRef else null,
-                            largeText = l?.obra?.titulo,
-                            applicationId = if (l != null && capaRef != null) appId else null,
-                            buttons = l?.obra?.url?.let { listOf("Ver no AniList" to it) } ?: emptyList(),
-                        )
-                    )
-                }
-                delay(15_000)
-            }
-        }
-    }
-
     override fun onDestroy() {
         autoJob?.cancel()
         gateway?.close()
@@ -566,7 +481,6 @@ class PresenceService : Service() {
         _imageError.value = null
         _roblox.value = false
         _mediaDiag.value = null
-        _manga.value = false
         if (!fatal) _status.value = "Desligado"
         super.onDestroy()
     }
