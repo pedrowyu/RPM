@@ -11,8 +11,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * AniList: base pública de animes e mangás (GraphQL, sem chave).
- * Dá a capa oficial, o nome certo do anime e, para mangás, o que a pessoa
- * está lendo quando o leitor (Mihon e forks) sincroniza com o AniList.
+ * Dá a capa oficial e o nome certo do anime que está passando no player.
  */
 object AniList {
     private val client = OkHttpClient.Builder().callTimeout(15, TimeUnit.SECONDS).build()
@@ -21,12 +20,10 @@ object AniList {
     data class Obra(
         val titulo: String,
         val capa: String?,
-        val total: Int?,          // episódios ou capítulos
+        val total: Int?,          // episódios
         val url: String?,
         val nomes: List<String>,  // todos os títulos conhecidos, para conferir o acerto
     )
-
-    data class Leitura(val obra: Obra, val progresso: Int, val atualizado: Long)
 
     private suspend fun consultar(query: String, vars: JSONObject): JSONObject? = withContext(Dispatchers.IO) {
         runCatching {
@@ -83,29 +80,6 @@ object AniList {
         cacheAnime[chave] = achado
         return achado
     }
-
-    /** Mangá lido mais recentemente pela pessoa (lista "Lendo", pela atualização mais nova). */
-    suspend fun mangaAtual(usuario: String): Leitura? {
-        val q = "query(\$u:String){MediaListCollection(userName:\$u,type:MANGA,status_in:[CURRENT,REPEATING],sort:UPDATED_TIME_DESC)" +
-            "{lists{entries{progress updatedAt media{$CAMPOS chapters}}}}}"
-        val listas = consultar(q, JSONObject().put("u", usuario))
-            ?.optJSONObject("MediaListCollection")?.optJSONArray("lists") ?: return null
-        var melhor: Leitura? = null
-        for (i in 0 until listas.length()) {
-            val entradas = listas.getJSONObject(i).optJSONArray("entries") ?: continue
-            for (k in 0 until entradas.length()) {
-                val e = entradas.getJSONObject(k)
-                val l = Leitura(obra(e.getJSONObject("media")), e.optInt("progress"), e.optLong("updatedAt"))
-                if (melhor == null || l.atualizado > melhor.atualizado) melhor = l
-            }
-        }
-        return melhor
-    }
-
-    /** Confere se o usuário existe (para a tela de Mangás). */
-    suspend fun existe(usuario: String): Boolean =
-        consultar("query(\$u:String){User(name:\$u){id}}", JSONObject().put("u", usuario))
-            ?.optJSONObject("User") != null
 
     private fun norm(s: String) = DiscordCatalog.normaliza(s)
 

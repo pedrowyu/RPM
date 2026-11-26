@@ -13,7 +13,6 @@ import androidx.compose.material.icons.automirrored.rounded.ExitToApp
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AutoMode
-import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayCircle
@@ -42,7 +41,6 @@ private sealed interface Route {
     object Media : Route
     object Music : Route
     object Roblox : Route
-    object Manga : Route
     object Auto : Route
     object Settings : Route
 }
@@ -60,7 +58,6 @@ fun HomeScreen(user: DiscordUser?, onLogout: () -> Unit) {
             Route.Media -> MediaScreen("Vídeos", listening = false) { route = Route.Home }
             Route.Music -> MediaScreen("Músicas", listening = true) { route = Route.Home }
             Route.Roblox -> RobloxScreen { route = Route.Home }
-            Route.Manga -> MangaScreen { route = Route.Home }
             Route.Auto -> AutoScreen { route = Route.Home }
             Route.Settings -> SettingsScreen(user, onLogout) { route = Route.Home }
         }
@@ -97,7 +94,6 @@ private fun FuncoesGrid(user: DiscordUser?, go: (Route) -> Unit) {
                     FuncItem(Icons.Rounded.PlayCircle, "Vídeos", "YouTube, animes, séries", Route.Media),
                     FuncItem(Icons.Rounded.MusicNote, "Músicas", "O que você está ouvindo", Route.Music),
                     FuncItem(Icons.Rounded.Apps, "Roblox", "Mostre seu jogo", Route.Roblox),
-                    FuncItem(Icons.Rounded.AutoStories, "Mangás", "Mihon e forks", Route.Manga),
                 ),
                 go,
             )
@@ -206,7 +202,7 @@ private fun SettingsScreen(user: DiscordUser?, onLogout: () -> Unit, onBack: () 
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text("RPM · Rich Presence Mobile", fontWeight = FontWeight.SemiBold)
-                        Text("Versão 0.14.1", style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
+                        Text("Versão 0.14.2", style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
                     }
                 }
             }

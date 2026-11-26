@@ -75,15 +75,6 @@ class AppDetector(private val context: Context) {
     }
 
     companion object {
-        private val LEITORES = setOf(
-            "app.mihon", "app.mihon.debug", "app.komikku", "eu.kanade.tachiyomi", "eu.kanade.tachiyomi.sy",
-            "eu.kanade.tachiyomi.j2k", "org.koitharu.kotatsu", "app.kuukiyomi", "xyz.nulldev.tachiyomi.yokai",
-        )
-
-        /** Mihon e forks (Komikku, TachiyomiSY, J2K, Kotatsu…). */
-        fun ehLeitorDeManga(pkg: String): Boolean =
-            pkg in LEITORES || listOf("mihon", "tachiyomi", "komikku", "kotatsu", "yokai").any { pkg.contains(it) }
-
         fun hasPermission(context: Context): Boolean {
             val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
             val mode = appOps.unsafeCheckOpNoThrow(
