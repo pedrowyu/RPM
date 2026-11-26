@@ -33,6 +33,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val store = TokenStore(this)
+        // O SDK oficial do Discord abre a autorização a partir desta tela.
+        com.discord.socialsdk.DiscordSocialSdkInit.setEngineActivity(this)
         setContent { RpmTheme { RpmApp(store) } }
     }
 }

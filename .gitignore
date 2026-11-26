@@ -7,3 +7,6 @@ local.properties
 # chaves de assinatura nunca vão para o repositório
 *.jks
 *.keystore
+
+# SDK oficial do Discord: baixado da release "sdk" na hora do build, nunca no git
+app/libs/*.aar

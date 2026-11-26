@@ -43,6 +43,7 @@ private sealed interface Route {
     object Roblox : Route
     object Auto : Route
     object Settings : Route
+    object SdkTeste : Route
 }
 
 @Composable
@@ -59,7 +60,8 @@ fun HomeScreen(user: DiscordUser?, onLogout: () -> Unit) {
             Route.Music -> MediaScreen("Músicas", listening = true) { route = Route.Home }
             Route.Roblox -> RobloxScreen { route = Route.Home }
             Route.Auto -> AutoScreen { route = Route.Home }
-            Route.Settings -> SettingsScreen(user, onLogout) { route = Route.Home }
+            Route.Settings -> SettingsScreen(user, onLogout, onSdk = { route = Route.SdkTeste }) { route = Route.Home }
+            Route.SdkTeste -> SdkTesteScreen { route = Route.Settings }
         }
     }
 }
@@ -157,7 +159,7 @@ private fun FuncCard(item: FuncItem, modifier: Modifier = Modifier, onClick: () 
 // ---------- Ajustes ----------
 
 @Composable
-private fun SettingsScreen(user: DiscordUser?, onLogout: () -> Unit, onBack: () -> Unit) {
+private fun SettingsScreen(user: DiscordUser?, onLogout: () -> Unit, onSdk: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { com.pedrowyu.rpm.data.Prefs(context) }
     var appId by remember { mutableStateOf(prefs.appId) }
@@ -196,13 +198,21 @@ private fun SettingsScreen(user: DiscordUser?, onLogout: () -> Unit, onBack: () 
                 GhostButton("Salvar", { prefs.appId = appId }, Modifier.fillMaxWidth())
             }
 
+            SectionCard("Teste") {
+                Text(
+                    "Login oficial do Discord (Social SDK), sem token. Ainda em teste.",
+                    style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted,
+                )
+                GhostButton("Testar SDK oficial", onSdk, Modifier.fillMaxWidth())
+            }
+
             SectionCard("Sobre") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Info, null, tint = RpmColors.Gold)
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text("RPM · Rich Presence Mobile", fontWeight = FontWeight.SemiBold)
-                        Text("Versão 1.0.9", style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
+                        Text("Versão 1.1 (teste SDK)", style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
                     }
                 }
             }
