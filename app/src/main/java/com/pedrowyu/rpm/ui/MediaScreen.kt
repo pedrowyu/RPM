@@ -123,6 +123,13 @@ fun MediaScreen(title: String, listening: Boolean, onBack: () -> Unit) {
                                 )
                             }
                         }
+                        if (p.textos.isNotEmpty()) {
+                            Text(
+                                "o app mandou: " + p.textos.take(6).joinToString(" | "),
+                                style = MaterialTheme.typography.labelSmall, color = RpmColors.Muted,
+                                maxLines = 3, overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                         if (p.durationMs > 0) {
                             LinearProgressIndicator(
                                 progress = { (p.positionMs.toFloat() / p.durationMs).coerceIn(0f, 1f) },
@@ -139,6 +146,9 @@ fun MediaScreen(title: String, listening: Boolean, onBack: () -> Unit) {
 
                 if (listening) {
                     NomeNaMusica()
+                }
+                if (!listening) {
+                    AnimeAtual()
                 }
                 IconeOficial()
                 if (!listening) {
@@ -211,6 +221,26 @@ private fun NomeNaMusica() {
             }
         }
         Text("Muda na hora, mesmo com a música tocando.", style = MaterialTheme.typography.labelSmall, color = RpmColors.Muted)
+    }
+}
+
+/** Para apps que não mandam o nome do anime (como o Tomato): a pessoa escreve uma vez. */
+@Composable
+private fun AnimeAtual() {
+    val context = LocalContext.current
+    val prefs = remember { com.pedrowyu.rpm.data.Prefs(context) }
+    var nome by remember { mutableStateOf(prefs.animeManual) }
+    SectionCard("Anime que estou vendo") {
+        Text(
+            "Alguns apps (como o Tomato) mandam só o nome do episódio. Escreva o anime aqui " +
+                "(ex.: Black Clover) para aparecer \"Assistindo Black Clover\" com a capa. Vale até você trocar ou apagar.",
+            style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted,
+        )
+        RpmTextField(nome, { nome = it }, "Nome do anime (opcional)")
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GhostButton("Salvar", { prefs.animeManual = nome }, Modifier.weight(1f))
+            if (nome.isNotBlank()) GhostButton("Apagar", { nome = ""; prefs.animeManual = "" }, Modifier.weight(1f), color = RpmColors.Danger)
+        }
     }
 }
 

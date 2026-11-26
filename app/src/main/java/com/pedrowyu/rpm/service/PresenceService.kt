@@ -241,8 +241,10 @@ class PresenceService : Service() {
 
                 // Capa / thumbnail: uma vez por faixa. Primeiro o link que o próprio
                 // app fornece; senão a imagem, hospedada pelo CDN do Discord.
-                if (token != null && m.trackKey != artTrack) {
-                    artTrack = m.trackKey
+                // Trocar o "anime que estou vendo" também refaz a busca da capa.
+                val trilha = m.trackKey + "|" + prefs.animeManual
+                if (token != null && trilha != artTrack) {
+                    artTrack = trilha
                     ytId = null
                     anime = null
                     val passos = mutableListOf<String>()
@@ -252,9 +254,9 @@ class PresenceService : Service() {
 
                         // Anime (Tomato, Crunchyroll…): capa e nome oficiais pelo AniList.
                         if (!listening && MediaReader.ehAnime(m.pkg)) {
-                            anime = AnimeMatch.achar(m.title, m.artist, m.album)
+                            anime = AnimeMatch.achar(m.title, listOfNotNull(m.artist, m.album) + m.textos, prefs.animeManual)
                             val a = anime
-                            if (a == null) passos += "anime não achado no AniList"
+                            if (a == null) passos += "anime não achado (escreva o nome em Vídeos)"
                             else {
                                 passos += a.diag
                                 a.anime.capa?.let { c ->
@@ -323,13 +325,11 @@ class PresenceService : Service() {
                     val app = if (oficial) m.appLabel else m.appLabel + "\u200B"
                     val a = anime
                     val (nome, detalhes, estado) = if (a != null) {
-                        // "Assistindo Re:Zero" · episódio · número e app
-                        val ep = a.numero?.let { "Episódio $it" }
-                        Triple(
-                            a.anime.titulo,
-                            a.episodio ?: ep ?: m.title,
-                            listOfNotNull(if (a.episodio != null) ep else null, m.appLabel).joinToString(" · "),
-                        )
+                        // "Assistindo Black Clover" · nome do episódio · Tomato
+                        Triple(a.anime.titulo, m.title, m.appLabel)
+                    } else if (!listening && MediaReader.ehAnime(m.pkg)) {
+                        // Anime ainda não identificado: episódio e, embaixo, o nome do app.
+                        Triple(app, m.title, m.appLabel)
                     } else if (!listening) {
                         Triple(app, m.title, m.artist)
                     } else when (nameMode) {
