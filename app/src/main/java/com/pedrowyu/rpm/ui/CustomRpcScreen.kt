@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -63,7 +64,19 @@ fun CustomRpcScreen(user: DiscordUser?, onBack: () -> Unit) {
     var details by rememberSaveable { mutableStateOf("Feito no celular") }
     var state by rememberSaveable { mutableStateOf("via RPM") }
     var type by rememberSaveable { mutableIntStateOf(0) }
-    var showTime by rememberSaveable { mutableStateOf(true) }
+    // Tempo: 0 sem tempo, 1 desde agora, 2 já faz…, 3 tempo restante, 4 barra de progresso
+    var tempoModo by rememberSaveable { mutableIntStateOf(1) }
+    var jaFaz by rememberSaveable { mutableStateOf("1:00:00") }
+    var restante by rememberSaveable { mutableStateOf("30:00") }
+    var posicao by rememberSaveable { mutableStateOf("1:30") }
+    var total by rememberSaveable { mutableStateOf("3:45") }
+    val showTime = tempoModo != 0
+
+    // Botões clicáveis (aparecem para quem vê o seu perfil)
+    var b1Texto by rememberSaveable { mutableStateOf("") }
+    var b1Link by rememberSaveable { mutableStateOf("") }
+    var b2Texto by rememberSaveable { mutableStateOf("") }
+    var b2Link by rememberSaveable { mutableStateOf("") }
 
     val large = remember { ImageState() }
     val small = remember { ImageState() }
@@ -107,20 +120,42 @@ fun CustomRpcScreen(user: DiscordUser?, onBack: () -> Unit) {
         }
     }
 
-    fun start() = PresenceService.start(
-        context,
-        RpcActivity(
-            name = name.ifBlank { "App" },
-            type = type,
-            details = details.ifBlank { null },
-            state = state.ifBlank { null },
-            startTimestamp = if (showTime) System.currentTimeMillis() else null,
-            largeImage = large.mp,
-            largeText = name.ifBlank { null },
-            smallImage = small.mp,
-            applicationId = if (large.mp != null || small.mp != null) prefs.appId.ifBlank { null } else null,
-        ),
-    )
+    fun start() {
+        val agora = System.currentTimeMillis()
+        var inicio: Long? = null
+        var fim: Long? = null
+        when (tempoModo) {
+            1 -> inicio = agora
+            2 -> inicio = agora - segundos(jaFaz) * 1000
+            3 -> fim = agora + segundos(restante) * 1000
+            4 -> {
+                val dur = segundos(total).coerceAtLeast(1)
+                inicio = agora - segundos(posicao).coerceIn(0, dur) * 1000
+                fim = inicio + dur * 1000
+            }
+        }
+        val botoes = listOf(b1Texto to b1Link, b2Texto to b2Link)
+            .filter { (t, l) -> t.isNotBlank() && l.isNotBlank() }
+            .map { (t, l) -> t.trim().take(32) to linkCompleto(l) }
+        val precisaApp = large.mp != null || small.mp != null || botoes.isNotEmpty()
+        PresenceService.start(
+            context,
+            RpcActivity(
+                name = name.ifBlank { "App" },
+                type = type,
+                details = details.ifBlank { null },
+                state = state.ifBlank { null },
+                startTimestamp = inicio,
+                endTimestamp = fim,
+                largeImage = large.mp,
+                largeText = name.ifBlank { null },
+                smallImage = small.mp,
+                // Botões só funcionam com um aplicativo; usa o do RPM se não houver outro.
+                applicationId = if (precisaApp) prefs.appId.ifBlank { DiscordApi.DEFAULT_APP_ID } else null,
+                buttons = botoes,
+            ),
+        )
+    }
 
     val notif = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     LaunchedEffect(Unit) { if (Build.VERSION.SDK_INT >= 33) notif.launch(Manifest.permission.POST_NOTIFICATIONS) }
@@ -144,20 +179,55 @@ fun CustomRpcScreen(user: DiscordUser?, onBack: () -> Unit) {
                 RpmTextField(state, { state = it }, "Estado (linha 2)")
                 Text("Tipo", style = MaterialTheme.typography.labelLarge, color = RpmColors.Muted)
                 TypeSelector(type) { type = it }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Tempo decorrido", fontWeight = FontWeight.SemiBold)
-                        Text("Mostra há quanto tempo está ativo", style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
+            }
+
+            SectionCard("Tempo") {
+                Column {
+                    listOf(
+                        0 to "Sem tempo",
+                        1 to "Contar a partir de agora",
+                        2 to "Já começou faz um tempo",
+                        3 to "Tempo restante (contagem regressiva)",
+                        4 to "Barra de progresso",
+                    ).forEach { (m, nome) ->
+                        val sel = tempoModo == m
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                                .background(if (sel) RpmColors.Gold.copy(alpha = 0.12f) else androidx.compose.ui.graphics.Color.Transparent)
+                                .clickable { tempoModo = m }
+                                .padding(horizontal = 14.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(nome, Modifier.weight(1f), color = if (sel) RpmColors.Gold else RpmColors.Text,
+                                fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal)
+                            if (sel) Icon(Icons.Rounded.Check, null, tint = RpmColors.Gold, modifier = Modifier.size(20.dp))
+                        }
                     }
-                    Switch(
-                        showTime, { showTime = it },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = RpmColors.OnGold, checkedTrackColor = RpmColors.Gold,
-                            uncheckedThumbColor = RpmColors.Muted, uncheckedTrackColor = RpmColors.GlassStrong,
-                            uncheckedBorderColor = RpmColors.Outline,
-                        ),
-                    )
                 }
+                when (tempoModo) {
+                    2 -> RpmTextField(jaFaz, { jaFaz = it }, "Começou há (h:mm:ss)")
+                    3 -> RpmTextField(restante, { restante = it }, "Termina em (h:mm:ss)")
+                    4 -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        RpmTextField(posicao, { posicao = it }, "Onde está", Modifier.weight(1f))
+                        RpmTextField(total, { total = it }, "Duração total", Modifier.weight(1f))
+                    }
+                    else -> {}
+                }
+                if (tempoModo >= 2) Text(
+                    "Use horas:minutos:segundos, tipo 1:30:00 ou 45:00. Só um número conta como minutos.",
+                    style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted,
+                )
+            }
+
+            SectionCard("Botões") {
+                Text(
+                    "Até 2 botões com link. Eles aparecem para quem vê o seu perfil, não para você mesmo.",
+                    style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted,
+                )
+                RpmTextField(b1Texto, { b1Texto = it.take(32) }, "Botão 1: texto")
+                RpmTextField(b1Link, { b1Link = it.trim() }, "Botão 1: link")
+                RpmTextField(b2Texto, { b2Texto = it.take(32) }, "Botão 2: texto")
+                RpmTextField(b2Link, { b2Link = it.trim() }, "Botão 2: link")
             }
 
             SectionCard("Imagens") {
@@ -238,4 +308,19 @@ private fun TypeSelector(selected: Int, onSelect: (Int) -> Unit) {
             }
         }
     }
+}
+
+/** "1:30:00" → 5400, "45:00" → 2700, "90" → 5400 (só número = minutos). */
+private fun segundos(texto: String): Long {
+    val partes = texto.trim().split(":").map { it.trim().toLongOrNull() ?: 0L }
+    return when (partes.size) {
+        1 -> partes[0] * 60
+        2 -> partes[0] * 60 + partes[1]
+        else -> partes[0] * 3600 + partes[1] * 60 + partes[2]
+    }.coerceAtLeast(0)
+}
+
+private fun linkCompleto(l: String): String {
+    val x = l.trim()
+    return if (x.startsWith("http://") || x.startsWith("https://")) x else "https://$x"
 }

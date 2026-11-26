@@ -132,6 +132,18 @@ object I18n {
         "envio do arquivo" to "file upload", "proxy do Discord" to "Discord proxy", "via RPM" to "via RPM",
         "Preparando capa…" to "Preparing cover…",
 
+        "Tempo" to "Time", "Sem tempo" to "No time", "Contar a partir de agora" to "Count from now",
+        "Já começou faz um tempo" to "Started a while ago", "Tempo restante (contagem regressiva)" to "Time left (countdown)",
+        "Barra de progresso" to "Progress bar", "Começou há (h:mm:ss)" to "Started ago (h:mm:ss)",
+        "Termina em (h:mm:ss)" to "Ends in (h:mm:ss)", "Onde está" to "Current position", "Duração total" to "Total length",
+        "Use horas:minutos:segundos, tipo 1:30:00 ou 45:00. Só um número conta como minutos." to
+            "Use hours:minutes:seconds, like 1:30:00 or 45:00. A single number counts as minutes.",
+        "Botões" to "Buttons",
+        "Até 2 botões com link. Eles aparecem para quem vê o seu perfil, não para você mesmo." to
+            "Up to 2 buttons with links. They show for people viewing your profile, not for you.",
+        "Botão 1: texto" to "Button 1: text", "Botão 1: link" to "Button 1: link",
+        "Botão 2: texto" to "Button 2: text", "Botão 2: link" to "Button 2: link",
+
         // presets
         "Toque para ativar. Toque na capa para trocar a imagem. PlayStation e Xbox aparecem com a logo do próprio Discord." to
             "Tap to turn on. Tap the cover to change the image. PlayStation and Xbox show Discord's own logo.",
