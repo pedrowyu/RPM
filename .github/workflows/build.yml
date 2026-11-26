@@ -57,6 +57,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add site/RPM.apk site/versao.json site/index.html
-          git commit -m "Site: APK $V [skip ci]"
+          git commit -m "Site: APK $V"
           git push
           echo "APK $V publicado no site"
