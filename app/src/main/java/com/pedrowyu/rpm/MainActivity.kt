@@ -43,6 +43,7 @@ private enum class Screen { Welcome, Login, TokenLogin, Home }
 private fun RpmApp(store: TokenStore) {
     val context = LocalContext.current
     var screen by rememberSaveable { mutableStateOf(if (store.get() != null) Screen.Home else Screen.Welcome) }
+    var siteLogin by remember { mutableStateOf(false) }
     var user by remember { mutableStateOf<DiscordUser?>(null) }
 
     val onToken: (String) -> Unit = { token ->
@@ -73,6 +74,14 @@ private fun RpmApp(store: TokenStore) {
         screen = Screen.Welcome
     }
 
+    // Login pelo site do Discord: janela própria, fora das telas animadas.
+    if (siteLogin) {
+        com.pedrowyu.rpm.ui.WebLoginDialog(
+            onClose = { siteLogin = false },
+            onToken = { siteLogin = false; onToken(it) },
+        )
+    }
+
     // Surface define a cor padrão do texto (branco) para todas as telas.
     Surface(Modifier.fillMaxSize(), color = RpmColors.Bg, contentColor = RpmColors.Text) {
         AnimatedContent(
@@ -82,6 +91,7 @@ private fun RpmApp(store: TokenStore) {
         ) { s ->
             when (s) {
                 Screen.Welcome -> WelcomeScreen(
+                    onSiteLogin = { siteLogin = true },
                     onDiscordLogin = { screen = Screen.Login },
                     onTokenLogin = { screen = Screen.TokenLogin },
                 )
