@@ -37,8 +37,10 @@ fun NativeLoginScreen(
     var password by remember { mutableStateOf("") }
     var showPass by remember { mutableStateOf(false) }
 
-    var mfaTicket by remember { mutableStateOf<String?>(null) }
+    var mfa by remember { mutableStateOf<LoginResult.NeedsMfa?>(null) }
+    var mfaTipo by remember { mutableStateOf("totp") }
     var mfaCode by remember { mutableStateOf("") }
+    var smsInfo by remember { mutableStateOf<String?>(null) }
 
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -48,7 +50,10 @@ fun NativeLoginScreen(
         loading = false
         when (result) {
             is LoginResult.Success -> onToken(result.token)
-            is LoginResult.NeedsMfa -> { mfaTicket = result.ticket; error = null }
+            is LoginResult.NeedsMfa -> {
+                mfa = result; error = null; mfaCode = ""
+                mfaTipo = when { result.totp -> "totp"; result.sms -> "sms"; else -> "backup" }
+            }
             is LoginResult.NeedsCaptcha -> captcha = true
             is LoginResult.InvalidCredentials -> error = result.message
             is LoginResult.Error -> error = result.message
@@ -60,9 +65,9 @@ fun NativeLoginScreen(
         captcha = false
         loading = true
         scope.launch {
-            val ticket = mfaTicket
+            val m = mfa
             handle(
-                if (ticket != null) DiscordApi.loginMfa(ticket, mfaCode)
+                if (m != null) DiscordApi.loginMfa(m, mfaCode, mfaTipo)
                 else DiscordApi.login(email.trim(), password)
             )
         }
@@ -71,7 +76,7 @@ fun NativeLoginScreen(
     Column(
         Modifier.fillMaxSize().safeDrawingPadding(),
     ) {
-        TopBar(if (mfaTicket == null) "Entrar no Discord" else "Verificação", onBack)
+        TopBar(if (mfa == null) "Entrar no Discord" else "Verificação", onBack)
         Column(
             Modifier
                 .fillMaxSize()
@@ -80,7 +85,7 @@ fun NativeLoginScreen(
                 .padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            if (mfaTicket == null) {
+            if (mfa == null) {
                 Text(
                     "Entre com a sua conta do Discord. O RPM manda direto pro Discord e guarda só o token, criptografado neste aparelho.",
                     color = RpmColors.Muted,
@@ -102,13 +107,44 @@ fun NativeLoginScreen(
                     },
                 )
             } else {
+                val m = mfa!!
                 Text(
-                    "Sua conta tem verificação em duas etapas. Digite o código de 6 dígitos do seu app autenticador (ou um código de backup).",
+                    when (mfaTipo) {
+                        "sms" -> "Toque em \"Enviar SMS\" e digite o código de 6 dígitos que chegar no seu celular."
+                        "backup" -> "Digite um dos seus códigos de backup do Discord (8 caracteres, com letras e números)."
+                        else -> "Digite o código de 6 dígitos que aparece AGORA no seu app autenticador (Google Authenticator, Authy…). Ele muda a cada 30 segundos."
+                    },
                     color = RpmColors.Muted,
                 )
+                // Escolha do tipo de código, só com os que a conta aceita.
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOfNotNull(
+                        "totp" to "Autenticador",
+                        if (m.sms) "sms" to "SMS" else null,
+                        "backup" to "Backup",
+                    ).filter { it.first != "totp" || m.totp }.forEach { (tipo, nome) ->
+                        val sel = mfaTipo == tipo
+                        TextButton(onClick = { mfaTipo = tipo; mfaCode = ""; error = null }) {
+                            Text(nome, color = if (sel) RpmColors.Gold else RpmColors.Muted)
+                        }
+                    }
+                }
+                if (mfaTipo == "sms") {
+                    GhostButton(if (smsInfo == null) "Enviar SMS" else "Reenviar SMS", {
+                        scope.launch {
+                            DiscordApi.enviarSms(m)
+                                .onSuccess { smsInfo = "Código enviado para $it"; error = null }
+                                .onFailure { error = "Não deu para enviar o SMS: ${it.message}" }
+                        }
+                    }, Modifier.fillMaxWidth())
+                    smsInfo?.let { Text(it, color = RpmColors.Muted, style = MaterialTheme.typography.bodySmall) }
+                }
                 RpmTextField(
                     value = mfaCode,
-                    onValueChange = { mfaCode = it.filter { c -> c.isDigit() }.take(8) },
+                    onValueChange = {
+                        mfaCode = if (mfaTipo == "backup") it.filter { c -> c.isLetterOrDigit() || c == '-' }.take(9)
+                        else it.filter { c -> c.isDigit() }.take(6)
+                    },
                     label = "Código de verificação",
                 )
             }
@@ -128,9 +164,9 @@ fun NativeLoginScreen(
                 }
             }
 
-            val canSubmit = if (mfaTicket == null) email.isNotBlank() && password.isNotBlank() else mfaCode.length >= 6
+            val canSubmit = if (mfa == null) email.isNotBlank() && password.isNotBlank() else mfaCode.replace("-", "").length >= 6
             GradientButton(
-                text = if (loading) "Entrando…" else if (mfaTicket == null) "Entrar" else "Confirmar",
+                text = if (loading) "Entrando…" else if (mfa == null) "Entrar" else "Confirmar",
                 onClick = { if (!loading) submit() },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = canSubmit && !loading,
@@ -142,7 +178,7 @@ fun NativeLoginScreen(
                 }
             }
 
-            if (mfaTicket == null && !captcha) {
+            if (mfa == null && !captcha) {
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.Center,
