@@ -4,6 +4,9 @@ import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Cookie
+import okhttp3.CookieJar
+import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -53,8 +56,49 @@ object DiscordApi {
     private const val UA =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
+    // Sessão do login: o site do Discord mantém cookies e uma "impressão digital" do aparelho
+    // entre a senha e o código de 2 etapas. Sem isso o Discord recusa o código.
+    private val cookies = mutableMapOf<String, Cookie>()
+    private val authClient: OkHttpClient = OkHttpClient.Builder()
+        .cookieJar(object : CookieJar {
+            override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
+                synchronized(this@DiscordApi.cookies) { cookies.forEach { this@DiscordApi.cookies[it.name] = it } }
+            }
+            override fun loadForRequest(url: HttpUrl): List<Cookie> =
+                synchronized(this@DiscordApi.cookies) { this@DiscordApi.cookies.values.filter { it.matches(url) } }
+        })
+        .build()
+    private var fingerprint: String? = null
+    private var buildNumber = 330000
+
+    /** Prepara a sessão como o site faz: cookies, impressão digital e versão atual do Discord. */
+    private fun prepararSessao() {
+        synchronized(cookies) { cookies.clear() }
+        fingerprint = null
+        runCatching {
+            val html = authClient.newCall(Request.Builder().url("https://discord.com/login").header("User-Agent", UA).build())
+                .execute().use { it.body?.string().orEmpty() }
+            // A versão (build) está num dos scripts da página.
+            Regex("""/assets/[\w.\-]+\.js""").findAll(html).map { it.value }.toList().asReversed().take(6).forEach { js ->
+                val src = authClient.newCall(Request.Builder().url("https://discord.com$js").header("User-Agent", UA).build())
+                    .execute().use { it.body?.string().orEmpty() }
+                Regex("""build_?[nN]umber["']?\s*[:,]\s*["']?(\d{6,})""").find(src)?.let {
+                    buildNumber = it.groupValues[1].toInt(); return@runCatching
+                }
+            }
+        }
+        runCatching {
+            authClient.newCall(
+                Request.Builder().url("https://discord.com/api/v9/experiments")
+                    .header("User-Agent", UA)
+                    .header("X-Super-Properties", superProperties())
+                    .build()
+            ).execute().use { fingerprint = JSONObject(it.body!!.string()).str("fingerprint") }
+        }
+    }
+
     // X-Super-Properties: o Discord espera isto no login do site. Imita um Chrome no Windows.
-    private val superProperties: String by lazy {
+    private fun superProperties(): String {
         val json = JSONObject()
             .put("os", "Windows")
             .put("browser", "Chrome")
@@ -66,17 +110,20 @@ object DiscordApi {
             .put("referrer", "")
             .put("referring_domain", "")
             .put("release_channel", "stable")
-            .put("client_build_number", 333829)
+            .put("client_build_number", buildNumber)
             .put("client_event_source", JSONObject.NULL)
-        Base64.encodeToString(json.toString().toByteArray(), Base64.NO_WRAP)
+        return Base64.encodeToString(json.toString().toByteArray(), Base64.NO_WRAP)
     }
 
     private fun authRequest(path: String, body: JSONObject): Request =
         Request.Builder()
             .url("https://discord.com/api/v9/auth/$path")
             .header("User-Agent", UA)
-            .header("X-Super-Properties", superProperties)
+            .header("X-Super-Properties", superProperties())
             .header("X-Discord-Locale", "pt-BR")
+            .header("X-Discord-Timezone", java.util.TimeZone.getDefault().id)
+            .header("X-Debug-Options", "bugReporterEnabled")
+            .apply { fingerprint?.let { header("X-Fingerprint", it) } }
             .header("Origin", "https://discord.com")
             .header("Referer", "https://discord.com/login")
             .post(body.toString().toRequestBody(JSON))
@@ -91,7 +138,8 @@ object DiscordApi {
             .put("login_source", JSONObject.NULL)
             .put("gift_code_sha256", JSONObject.NULL)
         runCatching {
-            client.newCall(authRequest("login", body)).execute().use { parseLogin(it.code, it.body?.string().orEmpty()) }
+            prepararSessao()
+            authClient.newCall(authRequest("login", body)).execute().use { parseLogin(it.code, it.body?.string().orEmpty()) }
         }.getOrElse { LoginResult.Error("Sem conexão. Confira sua internet.") }
     }
 
@@ -108,14 +156,14 @@ object DiscordApi {
             .put("gift_code_sha256", JSONObject.NULL)
         mfa.instanceId?.let { body.put("login_instance_id", it) }
         runCatching {
-            client.newCall(authRequest("mfa/$tipo", body)).execute().use { parseLogin(it.code, it.body?.string().orEmpty()) }
+            authClient.newCall(authRequest("mfa/$tipo", body)).execute().use { parseLogin(it.code, it.body?.string().orEmpty()) }
         }.getOrElse { LoginResult.Error("Sem conexão. Confira sua internet.") }
     }
 
     /** Pede ao Discord para mandar o código por SMS. Devolve o telefone mascarado ou o erro. */
     suspend fun enviarSms(mfa: LoginResult.NeedsMfa): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
-            client.newCall(authRequest("mfa/sms/send", JSONObject().put("ticket", mfa.ticket))).execute().use {
+            authClient.newCall(authRequest("mfa/sms/send", JSONObject().put("ticket", mfa.ticket))).execute().use {
                 val json = runCatching { JSONObject(it.body?.string().orEmpty()) }.getOrNull()
                 if (!it.isSuccessful) error(json?.str("message") ?: "HTTP ${it.code}")
                 json?.str("phone") ?: "seu telefone"
@@ -248,7 +296,7 @@ object DiscordApi {
             .url("https://discord.com/api/v9/applications")
             .header("Authorization", token)
             .header("User-Agent", UA)
-            .header("X-Super-Properties", superProperties)
+            .header("X-Super-Properties", superProperties())
             .build()
         client.newCall(request).execute().use { r ->
             if (!r.isSuccessful) return@withContext emptyList()
@@ -267,7 +315,7 @@ object DiscordApi {
             .url("https://discord.com/api/v9/applications")
             .header("Authorization", token)
             .header("User-Agent", UA)
-            .header("X-Super-Properties", superProperties)
+            .header("X-Super-Properties", superProperties())
             .post(JSONObject().put("name", name).toString().toRequestBody(JSON))
             .build()
         client.newCall(request).execute().use { r ->
@@ -306,7 +354,7 @@ object DiscordApi {
             .url("https://discord.com/api/v9/oauth2/applications/$appId/assets")
             .header("Authorization", token)
             .header("User-Agent", UA)
-            .header("X-Super-Properties", superProperties)
+            .header("X-Super-Properties", superProperties())
             .post(body.toString().toRequestBody(JSON))
             .build()
         client.newCall(request).execute().use { r ->
@@ -341,7 +389,7 @@ object DiscordApi {
             .url("https://discord.com/api/v9/applications/$appId")
             .header("Authorization", token)
             .header("User-Agent", UA)
-            .header("X-Super-Properties", superProperties)
+            .header("X-Super-Properties", superProperties())
             .patch(JSONObject().put("icon", "data:image/png;base64,$b64").toString().toRequestBody(JSON))
             .build()
         client.newCall(request).execute().use { r ->
