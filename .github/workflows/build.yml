@@ -53,9 +53,10 @@ jobs:
           if [ "$V" = "$ATUAL" ] && [ -f site/RPM.apk ]; then echo "Site já está na versão $V"; exit 0; fi
           cp RPM.apk site/RPM.apk
           printf '{"versao":"%s"}\n' "$V" > site/versao.json
+          sed -i "s#<span class=\"num-versao\">[^<]*</span>#<span class=\"num-versao\">$V</span>#" site/index.html
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add site/RPM.apk site/versao.json
+          git add site/RPM.apk site/versao.json site/index.html
           git commit -m "Site: APK $V [skip ci]"
           git push
           echo "APK $V publicado no site"
