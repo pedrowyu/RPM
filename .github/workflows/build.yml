@@ -8,6 +8,10 @@ on:
       - "netlify.toml"
   workflow_dispatch:
 
+# Escrita para o passo que publica o APK novo na pasta do site.
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
