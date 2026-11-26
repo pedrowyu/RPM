@@ -47,7 +47,7 @@ private fun RpmApp(store: TokenStore) {
     var user by remember { mutableStateOf<DiscordUser?>(null) }
 
     val onToken: (String) -> Unit = { token ->
-        store.save(token)
+        store.save(DiscordApi.limparToken(token))
         screen = Screen.Home
     }
     val logout: () -> Unit = {

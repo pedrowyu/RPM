@@ -57,7 +57,29 @@ sealed interface LoginResult {
 object DiscordApi {
     class InvalidToken : Exception("Token inválido")
 
-    private val client = OkHttpClient()
+    // Pedidos com token vão como o site do Discord: alguns caminhos recusam (401)
+    // pedidos de conta de usuário que não parecem vir de um navegador.
+    private val client = OkHttpClient.Builder()
+        .addInterceptor { chain ->
+            val req = chain.request()
+            val auth = req.header("Authorization")
+            chain.proceed(
+                if (auth == null || req.url.host != "discord.com") req
+                else req.newBuilder()
+                    .header("Authorization", limparToken(auth))
+                    .header("User-Agent", UA)
+                    .header("X-Super-Properties", superProperties())
+                    .header("X-Discord-Locale", "pt-BR")
+                    .header("X-Discord-Timezone", java.util.TimeZone.getDefault().id)
+                    .header("Origin", "https://discord.com")
+                    .header("Referer", "https://discord.com/channels/@me")
+                    .build()
+            )
+        }
+        .build()
+
+    /** Tira aspas, espaços e quebras de linha que vêm junto quando o token é copiado. */
+    fun limparToken(t: String): String = t.trim().trim('"', '\'', ' ', '\n', '\r')
     private val JSON = "application/json".toMediaType()
 
 
@@ -322,6 +344,17 @@ object DiscordApi {
             .build()
         client.newCall(request).execute().use { r ->
             val raw = r.body?.string().orEmpty()
+            if (r.code == 401) {
+                // Descobre se o token caiu (sessão encerrada) ou se é só este caminho.
+                val tokenOk = runCatching {
+                    client.newCall(Request.Builder().url("https://discord.com/api/v9/users/@me")
+                        .header("Authorization", token).build()).execute().use { it.isSuccessful }
+                }.getOrDefault(true)
+                error(
+                    if (!tokenOk) "sua sessão do Discord expirou: saia do RPM (Ajustes) e entre de novo"
+                    else "o Discord recusou a imagem (401). Tente de novo em instantes"
+                )
+            }
             require(r.isSuccessful) { "proxy HTTP ${r.code}: ${raw.take(90)}" }
             val arr = org.json.JSONArray(raw)
             val path = arr.getJSONObject(0).getString("external_asset_path")
