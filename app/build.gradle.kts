@@ -12,19 +12,8 @@ android {
         applicationId = "com.rpm.mobile"
         minSdk = 26
         targetSdk = 35
-        versionCode = 11
+        versionCode = 12
         versionName = "1.1"
-        // Só celulares de verdade (ARM): deixa o APK menor.
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
-        externalNativeBuild { cmake { cppFlags += "-std=c++17" } }
-    }
-
-    // Ponte em C++ para o SDK oficial do Discord.
-    externalNativeBuild {
-        cmake {
-            path = file("src/main/cpp/CMakeLists.txt")
-            version = "3.22.1"
-        }
     }
 
     // Chave fixa de assinatura: vem dos segredos do GitHub (nunca fica no repositório).
@@ -52,10 +41,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures {
-        compose = true
-        prefab = true
-    }
+    buildFeatures { compose = true }
     lint {
         checkReleaseBuilds = false
         abortOnError = false
@@ -73,7 +59,4 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
-    // SDK oficial do Discord (Social SDK) e o navegador da autorização que ele usa.
-    implementation(files("libs/discord_partner_sdk.aar"))
-    implementation("androidx.browser:browser:1.8.0")
 }
