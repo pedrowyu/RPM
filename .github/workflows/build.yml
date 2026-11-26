@@ -2,6 +2,10 @@ name: Gerar APK
 
 on:
   push:
+    # Mudança só no site não precisa gerar APK de novo.
+    paths-ignore:
+      - "site/**"
+      - "netlify.toml"
   workflow_dispatch:
 
 jobs:
@@ -37,3 +41,17 @@ jobs:
         with:
           name: RPM
           path: RPM.apk
+      - name: Publicar o APK no site (só quando a versão muda)
+        if: github.ref == 'refs/heads/main'
+        run: |
+          V=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          ATUAL=$(grep -oP '"versao":"\K[^"]+' site/versao.json 2>/dev/null || true)
+          if [ "$V" = "$ATUAL" ] && [ -f site/RPM.apk ]; then echo "Site já está na versão $V"; exit 0; fi
+          cp RPM.apk site/RPM.apk
+          printf '{"versao":"%s"}\n' "$V" > site/versao.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/RPM.apk site/versao.json
+          git commit -m "Site: APK $V [skip ci]"
+          git push
+          echo "APK $V publicado no site"
