@@ -19,6 +19,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.pedrowyu.rpm.data.CaptchaResposta
 import com.pedrowyu.rpm.data.DiscordApi
 import com.pedrowyu.rpm.data.LoginResult
 import com.pedrowyu.rpm.ui.theme.RpmColors
@@ -44,6 +45,7 @@ fun NativeLoginScreen(
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var captcha by remember { mutableStateOf(false) }
+    var desafio by remember { mutableStateOf<LoginResult.NeedsCaptcha?>(null) }
 
     fun handle(result: LoginResult) {
         loading = false
@@ -53,23 +55,34 @@ fun NativeLoginScreen(
                 mfa = result; error = null; mfaCode = ""
                 mfaTipo = when { result.totp -> "totp"; result.sms -> "sms"; else -> "backup" }
             }
-            is LoginResult.NeedsCaptcha -> captcha = true
+            is LoginResult.NeedsCaptcha -> desafio = result
             is LoginResult.InvalidCredentials -> error = result.message
             is LoginResult.Error -> error = result.message
         }
     }
 
-    fun submit() {
+    fun submit(resposta: CaptchaResposta? = null) {
         error = null
         captcha = false
         loading = true
         scope.launch {
             val m = mfa
             handle(
-                if (m != null) DiscordApi.loginMfa(m, mfaCode, mfaTipo)
-                else DiscordApi.login(email.trim(), password)
+                if (m != null) DiscordApi.loginMfa(m, mfaCode, mfaTipo, resposta)
+                else DiscordApi.login(email.trim(), password, resposta)
             )
         }
+    }
+
+    desafio?.let { d ->
+        CaptchaDialog(
+            pedido = d,
+            onResolvido = { key ->
+                desafio = null
+                submit(CaptchaResposta(key, d.rqtoken, d.sessionId))
+            },
+            onCancelar = { desafio = null; captcha = true },
+        )
     }
 
     Column(
@@ -154,8 +167,8 @@ fun NativeLoginScreen(
 
             if (captcha) {
                 WarningCard(
-                    "O Discord pediu uma confirmação de robô (captcha), que não dá para resolver aqui. " +
-                        "Tente de novo daqui a alguns minutos ou entre com o token."
+                    "O Discord pediu uma confirmação de robô (captcha). Toque em Entrar para resolver de novo, " +
+                        "ou entre com o token."
                 )
                 GhostButton("Entrar por token", onTokenFallback, Modifier.fillMaxWidth())
             }

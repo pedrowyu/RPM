@@ -30,6 +30,9 @@ data class DiscordUser(
 }
 
 /** Resultado de uma tentativa de login por e-mail e senha. */
+/** Resposta do captcha resolvido, mandada de volta junto com o login. */
+data class CaptchaResposta(val key: String, val rqtoken: String?, val sessionId: String?)
+
 sealed interface LoginResult {
     data class Success(val token: String) : LoginResult
     /** Código de 2 etapas: quais tipos a conta aceita (app autenticador, SMS, backup). */
@@ -40,7 +43,13 @@ sealed interface LoginResult {
         val sms: Boolean,
         val backup: Boolean,
     ) : LoginResult
-    object NeedsCaptcha : LoginResult                        // cai para navegador/token
+    /** O Discord pediu captcha (hCaptcha). A pessoa resolve no app e o login é reenviado. */
+    data class NeedsCaptcha(
+        val sitekey: String,
+        val rqdata: String?,
+        val rqtoken: String?,
+        val sessionId: String?,
+    ) : LoginResult
     data class InvalidCredentials(val message: String) : LoginResult
     data class Error(val message: String) : LoginResult
 }
@@ -115,7 +124,7 @@ object DiscordApi {
         return Base64.encodeToString(json.toString().toByteArray(), Base64.NO_WRAP)
     }
 
-    private fun authRequest(path: String, body: JSONObject): Request =
+    private fun authRequest(path: String, body: JSONObject, captcha: CaptchaResposta? = null): Request =
         Request.Builder()
             .url("https://discord.com/api/v9/auth/$path")
             .header("User-Agent", UA)
@@ -124,13 +133,20 @@ object DiscordApi {
             .header("X-Discord-Timezone", java.util.TimeZone.getDefault().id)
             .header("X-Debug-Options", "bugReporterEnabled")
             .apply { fingerprint?.let { header("X-Fingerprint", it) } }
+            .apply {
+                captcha?.let { c ->
+                    header("X-Captcha-Key", c.key)
+                    c.rqtoken?.let { header("X-Captcha-Rqtoken", it) }
+                    c.sessionId?.let { header("X-Captcha-Session-Id", it) }
+                }
+            }
             .header("Origin", "https://discord.com")
             .header("Referer", "https://discord.com/login")
             .post(body.toString().toRequestBody(JSON))
             .build()
 
     /** Login por e-mail/telefone e senha. */
-    suspend fun login(login: String, password: String): LoginResult = withContext(Dispatchers.IO) {
+    suspend fun login(login: String, password: String, captcha: CaptchaResposta? = null): LoginResult = withContext(Dispatchers.IO) {
         val body = JSONObject()
             .put("login", login)
             .put("password", password)
@@ -138,8 +154,9 @@ object DiscordApi {
             .put("login_source", JSONObject.NULL)
             .put("gift_code_sha256", JSONObject.NULL)
         runCatching {
-            prepararSessao()
-            authClient.newCall(authRequest("login", body)).execute().use { parseLogin(it.code, it.body?.string().orEmpty()) }
+            // Depois do captcha a sessão tem que ser a mesma do pedido original.
+            if (captcha == null) prepararSessao()
+            authClient.newCall(authRequest("login", body, captcha)).execute().use { parseLogin(it.code, it.body?.string().orEmpty()) }
         }.getOrElse { LoginResult.Error("Sem conexão. Confira sua internet.") }
     }
 
@@ -147,7 +164,7 @@ object DiscordApi {
      * Segundo passo da verificação em duas etapas. [tipo] é "totp" (app autenticador),
      * "sms" ou "backup" (código de backup, que tem letras).
      */
-    suspend fun loginMfa(mfa: LoginResult.NeedsMfa, code: String, tipo: String): LoginResult = withContext(Dispatchers.IO) {
+    suspend fun loginMfa(mfa: LoginResult.NeedsMfa, code: String, tipo: String, captcha: CaptchaResposta? = null): LoginResult = withContext(Dispatchers.IO) {
         val limpo = code.replace(" ", "").replace("-", "").trim()
         val body = JSONObject()
             .put("ticket", mfa.ticket)
@@ -156,7 +173,7 @@ object DiscordApi {
             .put("gift_code_sha256", JSONObject.NULL)
         mfa.instanceId?.let { body.put("login_instance_id", it) }
         runCatching {
-            authClient.newCall(authRequest("mfa/$tipo", body)).execute().use { parseLogin(it.code, it.body?.string().orEmpty()) }
+            authClient.newCall(authRequest("mfa/$tipo", body, captcha)).execute().use { parseLogin(it.code, it.body?.string().orEmpty()) }
         }.getOrElse { LoginResult.Error("Sem conexão. Confira sua internet.") }
     }
 
@@ -187,7 +204,13 @@ object DiscordApi {
                 )
             }
         }
-        if (!json.isNull("captcha_key")) return LoginResult.NeedsCaptcha
+        if (!json.isNull("captcha_key")) return LoginResult.NeedsCaptcha(
+            // a9b5fb07… é a chave pública do hCaptcha do login do Discord.
+            sitekey = json.str("captcha_sitekey") ?: "a9b5fb07-92ff-493f-86fe-352a2803b3df",
+            rqdata = json.str("captcha_rqdata"),
+            rqtoken = json.str("captcha_rqtoken"),
+            sessionId = json.str("captcha_session_id"),
+        )
 
         // Mostra a mensagem que o Discord deu (ex.: "Código inválido", "Ticket expirado").
         val detalhe = json.optJSONObject("errors")?.let { e ->
