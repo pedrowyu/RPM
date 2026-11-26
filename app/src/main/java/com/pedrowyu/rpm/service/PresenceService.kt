@@ -18,6 +18,8 @@ import com.pedrowyu.rpm.R
 import com.pedrowyu.rpm.data.AnimeMatch
 import com.pedrowyu.rpm.data.AppDetector
 import com.pedrowyu.rpm.data.DiscordApi
+import com.pedrowyu.rpm.data.DiscordCatalog
+import com.pedrowyu.rpm.data.MusicArt
 import com.pedrowyu.rpm.data.GameArt
 import com.pedrowyu.rpm.data.MediaReader
 import com.pedrowyu.rpm.data.Prefs
@@ -176,11 +178,21 @@ class PresenceService : Service() {
                     if (label != null && fg != null) {
                         // Usa o ícone do próprio app como imagem da presença.
                         val anterior = iconAsset
+                        // Ícone por link primeiro (funciona para qualquer pessoa): catálogo de jogos
+                        // do Discord, depois a Play Store. A imagem do próprio celular fica por
+                        // último, porque só o dono do aplicativo do RPM consegue hospedá-la.
                         iconAsset = if (token != null) try {
                             if (appId == null) appId = DiscordApi.ensureAppId(token, prefs.appId).also { prefs.appId = it }
-                            val png = detector.iconPng(fg.packageName)
-                            if (png == null) null else DiscordApi.imageRef(token, appId!!, png)
-                                .also { _imageError.value = null }
+                            val link = DiscordCatalog.icone(this@PresenceService, listOf(label), 1024)
+                                ?: GameArt.playIcon(fg.packageName)?.let { "$it=s512" }
+                            val ref = link?.let { runCatching { DiscordApi.externalAsset(token, appId!!, it) }.getOrNull() }
+                                ?: detector.iconPng(fg.packageName)?.let { png ->
+                                    runCatching { DiscordApi.imageRef(token, appId!!, png) }.getOrNull()
+                                }
+                            _imageError.value = if (ref == null) "sem ícone para $label" else null
+                            ref
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             _imageError.value = e.message?.take(120)
                             null
@@ -289,6 +301,13 @@ class PresenceService : Service() {
                                 .onFailure { passos += "proxy da capa: ${it.message?.take(60)}" }
                                 .getOrNull()
                             if (ref != null) passos += "capa pelo link do app"
+                        }
+                        // Música sem link de capa: busca a capa do álbum no iTunes/Deezer.
+                        if (ref == null && listening) {
+                            MusicArt.capa(m.title, m.artist)?.let { url ->
+                                ref = runCatching { DiscordApi.externalAsset(token, appId!!, url) }.getOrNull()
+                                if (ref != null) passos += "capa pelo iTunes/Deezer"
+                            }
                         }
                         // Imagem pronta (só hospeda para o dono do aplicativo).
                         if (ref == null && m.art != null) {

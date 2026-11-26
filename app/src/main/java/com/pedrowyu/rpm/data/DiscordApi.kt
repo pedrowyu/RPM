@@ -319,8 +319,20 @@ object DiscordApi {
      * Tenta, em ordem: asset do aplicativo, foto do aplicativo pelo proxy e,
      * por último, um host externo pelo proxy. Lança com o resumo se tudo falhar.
      */
+    private val donoCache = mutableMapOf<String, Boolean>()
+
+    /** A conta é dona do aplicativo? Só o dono consegue hospedar imagem por arquivo nele. */
+    suspend fun souDono(token: String, appId: String): Boolean =
+        donoCache.getOrPut(appId) { runCatching { listApplications(token).any { it.first == appId } }.getOrDefault(false) }
+
     suspend fun imageRef(token: String, appId: String, bytes: ByteArray): String {
         val falhas = mutableListOf<String>()
+
+        // Quem não é dono do aplicativo do RPM só tem o host externo (o resto dá 401).
+        if (!souDono(token, appId)) {
+            return runCatching { externalAsset(token, appId, uploadImage(bytes, "image.png")) }
+                .getOrElse { error("imagem só funciona por link nesta conta") }
+        }
 
         // 1) CDN do Discord + proxy: aparece na hora, como os links.
         runCatching { externalAsset(token, appId, appIconUrl(token, appId, bytes)) }
