@@ -12,8 +12,8 @@ android {
         applicationId = "com.pedrowyu.rpm"
         minSdk = 26
         targetSdk = 35
-        versionCode = 25
-        versionName = "0.15.0"
+        versionCode = 26
+        versionName = "0.15.1"
     }
 
     buildTypes {

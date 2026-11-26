@@ -260,9 +260,13 @@ class PresenceService : Service() {
                             else {
                                 passos += a.diag
                                 a.anime.capa?.let { c ->
-                                    ref = runCatching { DiscordApi.externalAsset(token, appId!!, GameArt.preencher(c)) }
+                                    // Capa direto da fonte (o Discord corta no quadrado); se falhar,
+                                    // tenta pelo redimensionador.
+                                    ref = runCatching { DiscordApi.externalAsset(token, appId!!, c) }
+                                        .recoverCatching { DiscordApi.externalAsset(token, appId!!, GameArt.preencher(c)) }
                                         .onFailure { passos += "proxy da capa: ${it.message?.take(60)}" }
                                         .getOrNull()
+                                    if (ref != null) passos += "capa: ${c.substringAfter("://").substringBefore("/")}"
                                 }
                             }
                         }
@@ -312,7 +316,7 @@ class PresenceService : Service() {
                 val oficial = prefs.officialAppIcon
                 val now = System.currentTimeMillis()
                 val pulou = m.playing && lastKey != null && kotlin.math.abs((now - sentStart) - m.positionMs) > 4_000
-                val key = "${m.trackKey}|${m.playing}|$nameMode|$oficial|$artMp|${anime?.anime?.titulo}"
+                val key = "${m.trackKey}|${m.playing}|$nameMode|$oficial|$artMp|${anime?.nomeExibido}"
                 if (key != lastKey || pulou) {
                     lastKey = key
                     _detected.value = m.title
@@ -326,7 +330,7 @@ class PresenceService : Service() {
                     val a = anime
                     val (nome, detalhes, estado) = if (a != null) {
                         // "Assistindo Black Clover" · nome do episódio · Tomato
-                        Triple(a.anime.titulo, m.title, m.appLabel)
+                        Triple(a.nomeExibido, m.title, m.appLabel)
                     } else if (!listening && MediaReader.ehAnime(m.pkg)) {
                         // Anime ainda não identificado: episódio e, embaixo, o nome do app.
                         Triple(app, m.title, m.appLabel)
@@ -347,7 +351,7 @@ class PresenceService : Service() {
                             startTimestamp = if (m.playing) start else null,
                             endTimestamp = end,
                             largeImage = artMp,
-                            largeText = a?.anime?.titulo ?: m.album ?: m.appLabel,
+                            largeText = a?.nomeExibido ?: m.album ?: m.appLabel,
                             applicationId = if (artMp != null || ytId != null || a?.anime?.url != null) appId else null,
                             buttons = ytId?.let { listOf("Assistir no YouTube" to YouTubeThumb.watch(it)) }
                                 ?: a?.anime?.url?.let { listOf("Ver no AniList" to it) }

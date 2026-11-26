@@ -230,6 +230,7 @@ private fun AnimeAtual() {
     val context = LocalContext.current
     val prefs = remember { com.pedrowyu.rpm.data.Prefs(context) }
     var nome by remember { mutableStateOf(prefs.animeManual) }
+    var salvo by remember { mutableStateOf(prefs.animeManual) }
     SectionCard("Anime que estou vendo") {
         Text(
             "Alguns apps (como o Tomato) mandam só o nome do episódio. Escreva o anime aqui " +
@@ -238,9 +239,16 @@ private fun AnimeAtual() {
         )
         RpmTextField(nome, { nome = it }, "Nome do anime (opcional)")
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            GhostButton("Salvar", { prefs.animeManual = nome }, Modifier.weight(1f))
-            if (nome.isNotBlank()) GhostButton("Apagar", { nome = ""; prefs.animeManual = "" }, Modifier.weight(1f), color = RpmColors.Danger)
+            GhostButton("Salvar", { prefs.animeManual = nome; salvo = nome.trim() }, Modifier.weight(1f))
+            if (nome.isNotBlank()) GhostButton(
+                "Apagar", { nome = ""; prefs.animeManual = ""; salvo = "" }, Modifier.weight(1f), color = RpmColors.Danger,
+            )
         }
+        Text(
+            if (salvo.isBlank()) "Nenhum anime salvo." else "Salvo: $salvo · a capa atualiza em alguns segundos.",
+            style = MaterialTheme.typography.labelSmall,
+            color = if (salvo.isBlank()) RpmColors.Muted else RpmColors.Online,
+        )
     }
 }
 
