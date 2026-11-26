@@ -33,6 +33,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val store = TokenStore(this)
+        com.pedrowyu.rpm.ui.I18n.iniciar(this)
         setContent { RpmTheme { RpmApp(store) } }
     }
 }
