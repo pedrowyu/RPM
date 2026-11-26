@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RPM · Rich Presence Mobile</title>
+<meta name="description" content="Mostre no Discord o que você está jogando, ouvindo e assistindo, direto do celular.">
+<meta property="og:title" content="RPM · Rich Presence Mobile">
+<meta property="og:description" content="Seu status do Discord no celular, do seu jeito.">
+<meta property="og:image" content="logo.png">
+<meta name="theme-color" content="#080607">
+<link rel="icon" href="favicon.png">
+<style>
+  :root{
+    --bg:#080607; --card:rgba(255,255,255,.045); --line:rgba(255,255,255,.09);
+    --text:#F6EFE2; --muted:#9B9384; --gold:#ECC241; --gold2:#F8DE57; --gold3:#C9972A;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; line-height:1.55;
+    background-image:
+      radial-gradient(60rem 40rem at 50% -10%, rgba(236,194,65,.16), transparent 60%),
+      radial-gradient(40rem 30rem at 100% 60%, rgba(201,151,42,.08), transparent 60%);
+    background-attachment:fixed;
+  }
+  a{color:inherit}
+  .wrap{max-width:980px;margin:0 auto;padding:0 20px}
+  nav{display:flex;align-items:center;justify-content:space-between;padding:18px 0}
+  nav .marca{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.12em;text-decoration:none}
+  nav img{width:34px;height:34px;border-radius:10px}
+  nav .link{color:var(--muted);text-decoration:none;font-size:.95rem}
+
+  .hero{text-align:center;padding:56px 0 40px}
+  .logo{width:132px;height:132px;border-radius:34px;box-shadow:0 0 0 1px var(--line),0 20px 60px rgba(236,194,65,.18)}
+  h1{font-size:clamp(3rem,12vw,5.4rem);font-weight:900;letter-spacing:.14em;margin-top:22px;
+     background:linear-gradient(180deg,var(--gold2),var(--gold) 55%,var(--gold3));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--muted);font-size:1.1rem;letter-spacing:.04em}
+  .tag{font-size:clamp(1.25rem,4.5vw,1.6rem);margin:22px auto 0;max-width:30ch;font-weight:600}
+
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;
+       margin-top:30px;padding:17px 34px;border-radius:999px;font-weight:800;font-size:1.08rem;
+       text-decoration:none;color:#1a1305;
+       background:linear-gradient(135deg,var(--gold2),var(--gold) 50%,var(--gold3));
+       box-shadow:0 10px 30px rgba(236,194,65,.28)}
+  .btn:active{transform:scale(.98)}
+  .btn svg{width:22px;height:22px}
+  .info{color:var(--muted);font-size:.9rem;margin-top:14px}
+
+  section{padding:46px 0}
+  h2{font-size:1.6rem;margin-bottom:22px;text-align:center}
+  .grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px;
+        backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+  .card .ico{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;
+             background:rgba(236,194,65,.14);color:var(--gold);margin-bottom:14px}
+  .card .ico svg{width:24px;height:24px}
+  .card h3{font-size:1.08rem;margin-bottom:4px}
+  .card p{color:var(--muted);font-size:.95rem}
+
+  ol.passos{list-style:none;counter-reset:p;display:grid;gap:12px;max-width:640px;margin:0 auto}
+  ol.passos li{counter-increment:p;display:flex;gap:14px;align-items:flex-start}
+  ol.passos li::before{content:counter(p);flex:0 0 34px;height:34px;border-radius:50%;display:grid;place-items:center;
+        font-weight:800;color:#1a1305;background:linear-gradient(135deg,var(--gold2),var(--gold3))}
+  ol.passos b{display:block}
+  ol.passos span{color:var(--muted);font-size:.95rem}
+
+  details{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 20px;max-width:640px;margin:0 auto 10px}
+  summary{cursor:pointer;font-weight:700;list-style:none}
+  summary::-webkit-details-marker{display:none}
+  summary::after{content:"+";float:right;color:var(--gold);font-weight:800}
+  details[open] summary::after{content:"–"}
+  details p{color:var(--muted);margin-top:10px;font-size:.95rem}
+
+  .final{text-align:center}
+  footer{color:var(--muted);font-size:.85rem;text-align:center;padding:40px 0 50px;border-top:1px solid var(--line);margin-top:30px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a class="marca" href="#"><img src="favicon.png" alt="">RPM</a>
+    <a class="link" href="#instalar">Como instalar</a>
+  </nav>
+
+  <header class="hero">
+    <img class="logo" src="logo.png" alt="Logo do RPM">
+    <h1>RPM</h1>
+    <p class="sub">Rich Presence Mobile</p>
+    <p class="tag">Mostre no Discord o que você está jogando, ouvindo e assistindo, direto do celular.</p>
+    <a class="btn" id="baixar" href="#">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+      Baixar APK
+    </a>
+    <p class="info">Versão <span id="versao">1.1.1</span> · Android 8 ou mais novo · Grátis</p>
+  </header>
+
+  <section>
+    <h2>O que o RPM faz</h2>
+    <div class="grade">
+      <div class="card">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></div>
+        <h3>Custom RPC</h3><p>Monte seu status do zero: textos, imagem por link ou da galeria e tempo.</p>
+      </div>
+      <div class="card">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4"/><circle cx="15.5" cy="11" r=".6"/><circle cx="17.5" cy="13" r=".6"/></svg></div>
+        <h3>Presets de jogos</h3><p>Centenas de jogos de PlayStation, Xbox, PC, Switch e celular, com capa oficial. Tem até GTA 6.</p>
+      </div>
+      <div class="card">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
+        <h3>Músicas</h3><p>Mostra a música, o artista, a capa do álbum e a barra de progresso.</p>
+      </div>
+      <div class="card">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4Z"/></svg></div>
+        <h3>Vídeos e animes</h3><p>Thumbnail do YouTube e, nos apps de anime, o nome, o episódio e a capa.</p>
+      </div>
+      <div class="card">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2" transform="rotate(12 12 12)"/><rect x="10" y="10" width="4" height="4" transform="rotate(12 12 12)"/></svg></div>
+        <h3>Roblox</h3><p>Vincule a conta e mostre o jogo em que você está, com botão para entrar junto.</p>
+      </div>
+      <div class="card">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></div>
+        <h3>Detecção automática</h3><p>Percebe o app aberto e atualiza seu status sozinho. Você escolhe quais apps.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="instalar">
+    <h2>Como instalar</h2>
+    <ol class="passos">
+      <li><div><b>Baixe o APK</b><span>Toque em "Baixar APK" lá em cima.</span></div></li>
+      <li><div><b>Abra o arquivo</b><span>Se o Android pedir, permita instalar apps desta fonte (o navegador ou o gerenciador de arquivos).</span></div></li>
+      <li><div><b>Aviso do Play Protect</b><span>Como o RPM não está na Play Store, pode aparecer um aviso. Toque em "Mais detalhes" e depois em "Instalar mesmo assim".</span></div></li>
+      <li><div><b>Entre com o Discord</b><span>Faça login pelo site oficial do Discord dentro do app e pronto.</span></div></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Perguntas</h2>
+    <details><summary>Preciso de PC ou de root?</summary><p>Não. O RPM funciona só no celular, sem root.</p></details>
+    <details><summary>Onde fica meu login?</summary><p>O acesso à sua conta fica guardado criptografado só no seu celular. Sua senha não é salva.</p></details>
+    <details><summary>Tem algum risco?</summary><p>Como outros apps de Rich Presence no celular, o RPM usa a sua conta para mostrar o status, o que vai contra os Termos do Discord. O risco de punição é pequeno, mas existe. Use por sua conta e risco.</p></details>
+    <details><summary>Atualizou e agora?</summary><p>É só baixar o APK novo e instalar por cima. Suas configurações continuam.</p></details>
+  </section>
+
+  <section class="final">
+    <h2>Pronto pra brilhar no Discord?</h2>
+    <a class="btn" id="baixar2" href="#">Baixar APK</a>
+  </section>
+
+  <footer>RPM · Rich Presence Mobile<br>Projeto independente, sem ligação com o Discord.</footer>
+</div>
+<script>
+  // Link do download: troque só aqui.
+  var DOWNLOAD = "";
+  ["baixar","baixar2"].forEach(function(id){
+    var a = document.getElementById(id);
+    if (DOWNLOAD) { a.href = DOWNLOAD; a.target = "_blank"; a.rel = "noopener"; }
+    else { a.href = "#"; a.addEventListener("click", function(e){ e.preventDefault(); alert("Download em breve!"); }); }
+  });
+</script>
+</body>
+</html>
