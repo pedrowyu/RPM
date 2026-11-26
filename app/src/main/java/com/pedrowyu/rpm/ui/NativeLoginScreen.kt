@@ -67,10 +67,23 @@ fun NativeLoginScreen(
         loading = true
         scope.launch {
             val m = mfa
-            handle(
-                if (m != null) DiscordApi.loginMfa(m, mfaCode, mfaTipo, resposta)
-                else DiscordApi.login(email.trim(), password, resposta)
-            )
+            if (m == null) {
+                handle(DiscordApi.login(email.trim(), password, resposta))
+                return@launch
+            }
+            var r = DiscordApi.loginMfa(m, mfaCode, mfaTipo, resposta)
+            // O "ticket" da verificação vence rápido e o Discord passa a recusar qualquer código.
+            // Se o código for recusado, refaz o login por trás (ticket novo) e tenta o mesmo código.
+            if (r is LoginResult.InvalidCredentials && mfaTipo != "sms") {
+                val novo = DiscordApi.login(email.trim(), password)
+                if (novo is LoginResult.NeedsMfa) {
+                    mfa = novo
+                    r = DiscordApi.loginMfa(novo, mfaCode, mfaTipo)
+                } else if (novo !is LoginResult.InvalidCredentials) {
+                    r = novo
+                }
+            }
+            handle(r)
         }
     }
 
