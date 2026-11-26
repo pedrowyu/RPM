@@ -55,6 +55,11 @@ class Prefs(context: Context) {
         get() = p.getString("yt_key", "").orEmpty()
         set(v) = p.edit().putString("yt_key", v.trim()).apply()
 
+    /** Anime que a pessoa disse estar vendo (para apps que não mandam o nome do anime). */
+    var animeManual: String
+        get() = p.getString("anime_manual", "").orEmpty()
+        set(v) = p.edit().putString("anime_manual", v.trim()).apply()
+
     var selectedApps: Set<String>
         get() = p.getStringSet("auto_apps", emptySet())?.toSet() ?: emptySet()
         set(v) = p.edit().putStringSet("auto_apps", v).apply()

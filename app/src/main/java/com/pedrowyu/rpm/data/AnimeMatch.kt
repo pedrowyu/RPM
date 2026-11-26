@@ -1,15 +1,15 @@
 package com.pedrowyu.rpm.data
 
 /**
- * Descobre, a partir do que o player informa, qual é o anime e qual é o episódio.
- * Cada app preenche os campos de um jeito ("Anime - Ep 5" no título, anime no
- * artista, etc.), então testamos os candidatos no AniList e ficamos com o que bate.
+ * Descobre qual é o anime a partir do que o player informa. Cada app preenche
+ * os campos de um jeito, e alguns (como o Tomato) mandam só o nome do episódio.
+ * Testa, em ordem: o anime que a pessoa escreveu, os outros textos do app e
+ * pedaços do título; em cada um, AniList e depois MyAnimeList/Kitsu.
  */
 object AnimeMatch {
     data class Resultado(
         val anime: AniList.Obra,
-        val episodio: String?,   // nome/título do episódio, se houver
-        val numero: Int?,        // número do episódio, se der para ler
+        val numero: Int?,   // número do episódio, se der para ler
         val diag: String,
     )
 
@@ -22,21 +22,30 @@ object AnimeMatch {
             (NUM.find(it) ?: NUM_INICIO.find(it))?.groupValues?.get(1)?.toIntOrNull()
         }
 
-    suspend fun achar(titulo: String, artista: String?, album: String?): Resultado? {
-        // Candidatos ao nome do anime, do mais provável ao menos provável.
-        val partesTitulo = titulo.split(SEPARADORES).map { it.trim() }.filter { it.length >= 2 }
-        val limpo = { s: String ->
-            s.replace(NUM, "").replace(NUM_INICIO, "").replace(Regex("""\s+"""), " ").trim(' ', '-', '–', '|', '•', ':', '.')
-        }
-        val candidatos = (listOfNotNull(artista, album) + partesTitulo + titulo)
-            .map(limpo).filter { it.length >= 2 }.distinct()
+    private fun limpo(s: String) =
+        s.replace(NUM, "").replace(NUM_INICIO, "").replace(Regex("""\s+"""), " ").trim(' ', '-', '–', '|', '•', ':', '.')
 
-        for (c in candidatos.take(5)) {
-            val obra = AniList.anime(c) ?: continue
-            // O episódio é o que sobrou do título depois de tirar o nome do anime.
-            val ep = partesTitulo.firstOrNull { p -> obra.nomes.none { AniList.parecido(it, p) } }
-                ?: titulo.takeIf { t -> obra.nomes.none { AniList.parecido(it, t) } }
-            return Resultado(obra, ep, numero(titulo, ep, artista, album), "anime pelo AniList (\"$c\")")
+    suspend fun achar(titulo: String, textos: List<String>, manual: String?): Resultado? {
+        val num = numero(titulo, *textos.toTypedArray())
+
+        // O anime escrito pela pessoa vale primeiro.
+        if (!manual.isNullOrBlank()) {
+            (AniList.anime(manual) ?: AnimeFontes.anime(manual))?.let {
+                return Resultado(it, num, "anime escrito por você")
+            }
+        }
+
+        val partes = titulo.split(SEPARADORES).map { it.trim() }
+        val candidatos = (textos + partes + titulo)
+            .flatMap { listOf(it) + it.split(SEPARADORES) }
+            .map(::limpo).filter { it.length >= 3 && it.any(Char::isLetter) }
+            .distinct().take(8)
+
+        for (c in candidatos) {
+            AniList.anime(c)?.let { return Resultado(it, num, "AniList (\"$c\")") }
+        }
+        for (c in candidatos.take(4)) {
+            AnimeFontes.anime(c)?.let { return Resultado(it, num, "MyAnimeList/Kitsu (\"$c\")") }
         }
         return null
     }

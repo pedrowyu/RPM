@@ -39,6 +39,8 @@ class MediaReader(private val context: Context) {
         val mediaId: String?,
         /** Endereço da mídia, quando o app informa (pode trazer o link do vídeo). */
         val mediaUri: String?,
+        /** Todos os outros textos que o app mandou (campos da sessão, fila, notificação). */
+        val textos: List<String> = emptyList(),
     ) {
         /** Identifica a faixa (sem o tempo), para saber quando mudou de verdade. */
         val trackKey: String get() = "$pkg|$title|$artist"
@@ -86,7 +88,16 @@ class MediaReader(private val context: Context) {
             }
 
             val state = c.playbackState
-            val (bitmap, url) = capa(md)
+            val (bitmapSessao, url) = capa(md)
+            // Sem imagem na sessão, tenta a imagem da notificação de mídia do app.
+            val bitmap = bitmapSessao ?: com.pedrowyu.rpm.service.RpmNotificationListener.imagem(c.packageName)
+
+            // Tudo que o app escreveu: campos da sessão, título da fila e notificação.
+            val textos = buildList {
+                md.keySet().forEach { k -> runCatching { md.getString(k) }.getOrNull()?.trim()?.ifBlank { null }?.let { add(it) } }
+                c.queueTitle?.toString()?.trim()?.ifBlank { null }?.let { add(it) }
+                addAll(com.pedrowyu.rpm.service.RpmNotificationListener.textos(c.packageName))
+            }.filter { !it.startsWith("http") && !it.startsWith("content://") && it != title }.distinct()
             diag = "${controllers.size} sessão(ões) · capa: " + when {
                 url != null -> "link"
                 bitmap != null -> "imagem"
@@ -107,6 +118,7 @@ class MediaReader(private val context: Context) {
                 artUrl = url,
                 mediaId = md.getString(MediaMetadata.METADATA_KEY_MEDIA_ID)?.ifBlank { null },
                 mediaUri = md.getString("android.media.metadata.MEDIA_URI")?.ifBlank { null },
+                textos = textos,
             )
         } catch (e: SecurityException) {
             diag = "sem permissão de notificações"
