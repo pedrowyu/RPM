@@ -290,9 +290,31 @@ object DiscordApi {
      */
     suspend fun uploadImage(bytes: ByteArray, fileName: String): String = withContext(Dispatchers.IO) {
         val falhas = mutableListOf<String>()
+        uploadFreeimage(bytes).onSuccess { return@withContext it }.onFailure { falhas += it.message.orEmpty() }
         uploadCatbox(bytes, fileName).onSuccess { return@withContext it }.onFailure { falhas += it.message.orEmpty() }
         upload0x0(bytes, fileName).onSuccess { return@withContext it }.onFailure { falhas += it.message.orEmpty() }
         error(falhas.joinToString(" | ").take(140))
+    }
+
+    /** freeimage.host: hospedagem permanente com a chave pública da própria API deles. */
+    private fun uploadFreeimage(bytes: ByteArray): Result<String> = runCatching {
+        val body = okhttp3.FormBody.Builder()
+            .add("key", "6d207e02198a847aa98d0a2a901485a5")
+            .add("action", "upload")
+            .add("format", "json")
+            .add("source", android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP))
+            .build()
+        val request = Request.Builder()
+            .url("https://freeimage.host/api/1/upload")
+            .header("User-Agent", UA)
+            .post(body)
+            .build()
+        client.newCall(request).execute().use { r ->
+            val raw = r.body?.string().orEmpty()
+            val url = runCatching { JSONObject(raw).getJSONObject("image").getString("url") }.getOrNull()
+            check(r.isSuccessful && url != null && url.startsWith("http")) { "freeimage ${r.code}" }
+            url!!
+        }
     }
 
     private fun uploadCatbox(bytes: ByteArray, fileName: String): Result<String> = runCatching {
@@ -369,7 +391,7 @@ object DiscordApi {
     /** (id, nome) dos aplicativos da conta. */
     suspend fun listApplications(token: String): List<Pair<String, String>> = withContext(Dispatchers.IO) {
         val request = Request.Builder()
-            .url("https://discord.com/api/v9/applications")
+            .url("https://discord.com/api/v9/applications?with_team_applications=true")
             .header("Authorization", token)
             .header("User-Agent", UA)
             .header("X-Super-Properties", superProperties())
@@ -493,7 +515,7 @@ object DiscordApi {
         // Quem não é dono do aplicativo do RPM só tem o host externo (o resto dá 401).
         if (!souDono(token, appId)) {
             return runCatching { externalAsset(token, appId, uploadImage(bytes, "image.png")) }
-                .getOrElse { error("imagem só funciona por link nesta conta") }
+                .getOrElse { error("não deu para hospedar a imagem (${it.message?.take(90)}). Tente de novo ou use um link") }
         }
 
         // 1) CDN do Discord + proxy: aparece na hora, como os links.

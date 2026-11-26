@@ -95,7 +95,7 @@ object Presets {
         )),
         PresetGroup("PC", listOf(
             Preset("Counter-Strike 2"),
-            Preset("Valorant", steam = false),
+            Preset("Valorant", steam = false, imageUrl = "https://cdn.discordapp.com/app-icons/700136079562375258/e55fc8259df1548328f977d302779ab7.png?size=1024"),
             Preset("League of Legends", steam = false),
             Preset("Dota 2"),
             Preset("Minecraft", steam = false, wiki = "Minecraft video game"),
