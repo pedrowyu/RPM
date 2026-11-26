@@ -29,7 +29,14 @@ data class DiscordUser(
 /** Resultado de uma tentativa de login por e-mail e senha. */
 sealed interface LoginResult {
     data class Success(val token: String) : LoginResult
-    data class NeedsMfa(val ticket: String) : LoginResult   // código de 2 etapas
+    /** Código de 2 etapas: quais tipos a conta aceita (app autenticador, SMS, backup). */
+    data class NeedsMfa(
+        val ticket: String,
+        val instanceId: String?,
+        val totp: Boolean,
+        val sms: Boolean,
+        val backup: Boolean,
+    ) : LoginResult
     object NeedsCaptcha : LoginResult                        // cai para navegador/token
     data class InvalidCredentials(val message: String) : LoginResult
     data class Error(val message: String) : LoginResult
@@ -88,12 +95,32 @@ object DiscordApi {
         }.getOrElse { LoginResult.Error("Sem conexão. Confira sua internet.") }
     }
 
-    /** Segundo passo quando a conta tem verificação em duas etapas (app autenticador). */
-    suspend fun loginMfa(ticket: String, code: String): LoginResult = withContext(Dispatchers.IO) {
-        val body = JSONObject().put("ticket", ticket).put("code", code.trim())
+    /**
+     * Segundo passo da verificação em duas etapas. [tipo] é "totp" (app autenticador),
+     * "sms" ou "backup" (código de backup, que tem letras).
+     */
+    suspend fun loginMfa(mfa: LoginResult.NeedsMfa, code: String, tipo: String): LoginResult = withContext(Dispatchers.IO) {
+        val limpo = code.replace(" ", "").replace("-", "").trim()
+        val body = JSONObject()
+            .put("ticket", mfa.ticket)
+            .put("code", if (tipo == "backup") limpo.lowercase() else limpo)
+            .put("login_source", JSONObject.NULL)
+            .put("gift_code_sha256", JSONObject.NULL)
+        mfa.instanceId?.let { body.put("login_instance_id", it) }
         runCatching {
-            client.newCall(authRequest("mfa/totp", body)).execute().use { parseLogin(it.code, it.body?.string().orEmpty()) }
+            client.newCall(authRequest("mfa/$tipo", body)).execute().use { parseLogin(it.code, it.body?.string().orEmpty()) }
         }.getOrElse { LoginResult.Error("Sem conexão. Confira sua internet.") }
+    }
+
+    /** Pede ao Discord para mandar o código por SMS. Devolve o telefone mascarado ou o erro. */
+    suspend fun enviarSms(mfa: LoginResult.NeedsMfa): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            client.newCall(authRequest("mfa/sms/send", JSONObject().put("ticket", mfa.ticket))).execute().use {
+                val json = runCatching { JSONObject(it.body?.string().orEmpty()) }.getOrNull()
+                if (!it.isSuccessful) error(json?.str("message") ?: "HTTP ${it.code}")
+                json?.str("phone") ?: "seu telefone"
+            }
+        }
     }
 
     private fun parseLogin(code: Int, raw: String): LoginResult {
@@ -102,14 +129,25 @@ object DiscordApi {
 
         json.str("token")?.let { return LoginResult.Success(it) }
         if (json.optBoolean("mfa", false)) {
-            json.str("ticket")?.let { return LoginResult.NeedsMfa(it) }
+            json.str("ticket")?.let {
+                return LoginResult.NeedsMfa(
+                    ticket = it,
+                    instanceId = json.str("login_instance_id"),
+                    totp = json.optBoolean("totp", true),
+                    sms = json.optBoolean("sms", false),
+                    backup = json.optBoolean("backup", true),
+                )
+            }
         }
         if (!json.isNull("captcha_key")) return LoginResult.NeedsCaptcha
 
-        val message = when {
-            json.optJSONObject("errors") != null -> "E-mail/senha incorretos ou código inválido."
-            else -> json.str("message") ?: "Não foi possível entrar (HTTP $code)."
+        // Mostra a mensagem que o Discord deu (ex.: "Código inválido", "Ticket expirado").
+        val detalhe = json.optJSONObject("errors")?.let { e ->
+            e.keys().asSequence().mapNotNull { k ->
+                e.optJSONObject(k)?.optJSONArray("_errors")?.optJSONObject(0)?.str("message")
+            }.firstOrNull()
         }
+        val message = detalhe ?: json.str("message") ?: "Não foi possível entrar (HTTP $code)."
         return if (code == 400 || code == 401) LoginResult.InvalidCredentials(message) else LoginResult.Error(message)
     }
 
