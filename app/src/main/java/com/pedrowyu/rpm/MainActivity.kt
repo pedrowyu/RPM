@@ -23,7 +23,6 @@ import com.pedrowyu.rpm.service.PresenceService
 import com.pedrowyu.rpm.ui.HomeScreen
 import com.pedrowyu.rpm.ui.NativeLoginScreen
 import com.pedrowyu.rpm.ui.TokenLoginScreen
-import com.pedrowyu.rpm.ui.WebLoginScreen
 import com.pedrowyu.rpm.ui.WelcomeScreen
 import com.pedrowyu.rpm.ui.theme.RpmColors
 import com.pedrowyu.rpm.ui.theme.RpmTheme
@@ -38,7 +37,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen { Welcome, Login, WebLogin, TokenLogin, Home }
+private enum class Screen { Welcome, Login, TokenLogin, Home }
 
 @Composable
 private fun RpmApp(store: TokenStore) {
@@ -88,12 +87,6 @@ private fun RpmApp(store: TokenStore) {
                 )
                 Screen.Login -> NativeLoginScreen(
                     onBack = { screen = Screen.Welcome },
-                    onWebFallback = { screen = Screen.WebLogin },
-                    onTokenFallback = { screen = Screen.TokenLogin },
-                    onToken = onToken,
-                )
-                Screen.WebLogin -> WebLoginScreen(
-                    onBack = { screen = Screen.Login },
                     onTokenFallback = { screen = Screen.TokenLogin },
                     onToken = onToken,
                 )

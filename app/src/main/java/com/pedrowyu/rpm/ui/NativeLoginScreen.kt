@@ -27,7 +27,6 @@ import kotlinx.coroutines.launch
 @Composable
 fun NativeLoginScreen(
     onBack: () -> Unit,
-    onWebFallback: () -> Unit,
     onTokenFallback: () -> Unit,
     onToken: (String) -> Unit,
 ) {
@@ -156,12 +155,9 @@ fun NativeLoginScreen(
             if (captcha) {
                 WarningCard(
                     "O Discord pediu uma confirmação de robô (captcha), que não dá para resolver aqui. " +
-                        "Use o login pelo navegador ou entre com o token."
+                        "Tente de novo daqui a alguns minutos ou entre com o token."
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    GhostButton("Pelo navegador", onWebFallback, Modifier.weight(1f))
-                    GhostButton("Por token", onTokenFallback, Modifier.weight(1f))
-                }
+                GhostButton("Entrar por token", onTokenFallback, Modifier.fillMaxWidth())
             }
 
             val canSubmit = if (mfa == null) email.isNotBlank() && password.isNotBlank() else mfaCode.replace("-", "").length >= 6
@@ -184,8 +180,6 @@ fun NativeLoginScreen(
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TextButton(onClick = onWebFallback) { Text("Login pelo navegador", color = RpmColors.Muted) }
-                    Text("·", color = RpmColors.Muted)
                     TextButton(onClick = onTokenFallback) { Text("Usar token", color = RpmColors.Muted) }
                 }
             }
