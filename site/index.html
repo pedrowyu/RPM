@@ -3,162 +3,401 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RPM · Rich Presence Mobile</title>
+<title>RPM: Rich Presence Mobile</title>
 <meta name="description" content="Mostre no Discord o que você está jogando, ouvindo e assistindo, direto do celular.">
-<meta property="og:title" content="RPM · Rich Presence Mobile">
-<meta property="og:description" content="Seu status do Discord no celular, do seu jeito.">
+<meta property="og:title" content="RPM: Rich Presence Mobile">
+<meta property="og:description" content="Seu status do Discord, direto do celular.">
 <meta property="og:image" content="logo.png">
 <meta name="theme-color" content="#080607">
 <link rel="icon" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;900&family=Manrope:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
   :root{
-    --bg:#080607; --card:rgba(255,255,255,.045); --line:rgba(255,255,255,.09);
-    --text:#F6EFE2; --muted:#9B9384; --gold:#ECC241; --gold2:#F8DE57; --gold3:#C9972A;
+    --preto:#080607;
+    --grafite:#14110f;
+    --vidro:rgba(255,248,230,.05);
+    --borda:rgba(255,236,190,.12);
+    --texto:#F6EFE2;
+    --apagado:#a39a89;
+    --ouro:#ECC241;
+    --ouro-claro:#FBE27A;
+    --ouro-fundo:#B9861F;
+    --online:#3BA55C;
+    --display:"Unbounded", "Arial Black", sans-serif;
+    --corpo:"Manrope", system-ui, sans-serif;
   }
   *{box-sizing:border-box;margin:0;padding:0}
-  html{scroll-behavior:smooth}
+  html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;overflow-x:clip}
   body{
-    background:var(--bg); color:var(--text);
-    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; line-height:1.55;
-    background-image:
-      radial-gradient(60rem 40rem at 50% -10%, rgba(236,194,65,.16), transparent 60%),
-      radial-gradient(40rem 30rem at 100% 60%, rgba(201,151,42,.08), transparent 60%);
-    background-attachment:fixed;
+    background:var(--preto); color:var(--texto); font-family:var(--corpo);
+    font-size:1.0625rem; line-height:1.6; overflow-x:hidden;
   }
   a{color:inherit}
-  .wrap{max-width:980px;margin:0 auto;padding:0 20px}
-  nav{display:flex;align-items:center;justify-content:space-between;padding:18px 0}
-  nav .marca{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.12em;text-decoration:none}
-  nav img{width:34px;height:34px;border-radius:10px}
-  nav .link{color:var(--muted);text-decoration:none;font-size:.95rem}
+  :focus-visible{outline:2px solid var(--ouro-claro);outline-offset:3px;border-radius:8px}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 22px}
 
-  .hero{text-align:center;padding:56px 0 40px}
-  .logo{width:132px;height:132px;border-radius:34px;box-shadow:0 0 0 1px var(--line),0 20px 60px rgba(236,194,65,.18)}
-  h1{font-size:clamp(3rem,12vw,5.4rem);font-weight:900;letter-spacing:.14em;margin-top:22px;
-     background:linear-gradient(180deg,var(--gold2),var(--gold) 55%,var(--gold3));-webkit-background-clip:text;background-clip:text;color:transparent}
-  .sub{color:var(--muted);font-size:1.1rem;letter-spacing:.04em}
-  .tag{font-size:clamp(1.25rem,4.5vw,1.6rem);margin:22px auto 0;max-width:30ch;font-weight:600}
+  /* ---------- topo ---------- */
+  .topo{position:sticky;top:0;z-index:10;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+        background:rgba(8,6,7,.62);border-bottom:1px solid transparent;transition:border-color .3s}
+  .topo.rolou{border-color:var(--borda)}
+  .topo .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
+  .marca{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:900;font-size:1.15rem;
+         letter-spacing:.06em;text-decoration:none}
+  .marca img{width:32px;height:32px;border-radius:9px}
+  .topo nav{display:flex;gap:22px;align-items:center}
+  .topo nav a{text-decoration:none;color:var(--apagado);font-size:.95rem}
+  .topo nav a:hover{color:var(--texto)}
+  .mini-btn{color:var(--preto)!important;background:var(--ouro);padding:8px 16px;border-radius:999px;font-weight:700}
 
-  .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;
-       margin-top:30px;padding:17px 34px;border-radius:999px;font-weight:800;font-size:1.08rem;
-       text-decoration:none;color:#1a1305;
-       background:linear-gradient(135deg,var(--gold2),var(--gold) 50%,var(--gold3));
-       box-shadow:0 10px 30px rgba(236,194,65,.28)}
-  .btn:active{transform:scale(.98)}
-  .btn svg{width:22px;height:22px}
-  .info{color:var(--muted);font-size:.9rem;margin-top:14px}
+  /* ---------- hero ---------- */
+  .hero{position:relative;padding:56px 0 72px;overflow-x:clip}
+  .hero::before{ /* brilho dourado atrás do cartão */
+    content:"";position:absolute;inset:12% -30% auto auto;width:70vw;max-width:760px;aspect-ratio:1;
+    background:radial-gradient(closest-side,rgba(236,194,65,.22),transparent 70%);pointer-events:none;z-index:-1}
+  .hero .wrap{display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center}
+  .titulo{font-family:var(--display);font-weight:900;line-height:.95;letter-spacing:-.02em;
+          font-size:clamp(2.6rem,7.4vw,5.2rem)}
+  .titulo .linha{display:block;background:linear-gradient(175deg,var(--ouro-claro) 5%,var(--ouro) 55%,var(--ouro-fundo) 100%);
+                -webkit-background-clip:text;background-clip:text;color:transparent;padding-bottom:.04em}
+  .lead{color:var(--apagado);font-size:1.15rem;max-width:34ch;margin-top:22px}
+  .acoes{display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px;margin-top:32px}
+  .baixar{display:inline-flex;align-items:center;gap:12px;text-decoration:none;
+          padding:18px 30px 18px 24px;border-radius:18px;font-weight:700;font-size:1.08rem;color:#1b1305;
+          background:linear-gradient(160deg,var(--ouro-claro),var(--ouro) 45%,var(--ouro-fundo));
+          box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 14px 40px -10px rgba(236,194,65,.55)}
+  .baixar svg{width:24px;height:24px}
+  .baixar:active{transform:translateY(1px)}
+  .versao{color:var(--apagado);font-size:.92rem;line-height:1.4}
+  .versao b{color:var(--texto);font-weight:700}
 
-  section{padding:46px 0}
-  h2{font-size:1.6rem;margin-bottom:22px;text-align:center}
-  .grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px;
-        backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
-  .card .ico{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;
-             background:rgba(236,194,65,.14);color:var(--gold);margin-bottom:14px}
-  .card .ico svg{width:24px;height:24px}
-  .card h3{font-size:1.08rem;margin-bottom:4px}
-  .card p{color:var(--muted);font-size:.95rem}
+  /* ---------- cartão de perfil (o destaque) ---------- */
+  .palco{position:relative;display:flex;flex-direction:column;align-items:center;gap:18px}
+  .perfil{width:min(100%,380px);border-radius:28px;overflow:hidden;
+          background:linear-gradient(180deg,#1d1814,#121010);border:1px solid var(--borda);
+          box-shadow:0 40px 80px -30px rgba(0,0,0,.9),0 0 0 1px rgba(0,0,0,.4)}
+  .banner{height:92px;background:
+          radial-gradient(120% 140% at 20% 0%,rgba(251,226,122,.55),transparent 55%),
+          linear-gradient(120deg,#3a2a0d,#7a5714 55%,#2a1d08)}
+  .quem{padding:0 20px 18px;margin-top:-38px}
+  .avatar{position:relative;width:76px;height:76px;border-radius:50%;border:6px solid #1a1613;
+          background:conic-gradient(from 210deg,#ECC241,#6b4c12,#ECC241);display:grid;place-items:center;
+          font-family:var(--display);font-weight:900;font-size:1.4rem;color:#1b1305}
+  .avatar::after{content:"";position:absolute;right:-2px;bottom:-2px;width:20px;height:20px;border-radius:50%;
+          background:var(--online);border:4px solid #1a1613}
+  .nome{font-weight:700;font-size:1.25rem;margin-top:8px}
+  .usuario{color:var(--apagado);font-size:.92rem}
+  .atividade{margin:4px 14px 16px;padding:16px;border-radius:18px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.05)}
+  .atividade .cab{font-size:.82rem;color:var(--apagado);font-weight:700;display:flex;align-items:center;gap:8px;margin-bottom:12px}
+  .atividade .cab .plat{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:5px;background:rgba(255,255,255,.08)}
+  .atividade .cab .plat svg{width:12px;height:12px}
+  .corpo-atv{display:flex;gap:14px;align-items:center}
+  .capa{flex:0 0 76px;height:76px;border-radius:14px;display:grid;place-items:center;color:rgba(255,255,255,.92)}
+  .capa svg{width:34px;height:34px}
+  .txt{min-width:0}
+  .txt .t1{font-weight:700;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .txt .t2,.txt .t3{font-size:.9rem;color:var(--apagado);line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tempo{display:flex;align-items:center;gap:6px;color:var(--online);font-weight:700;font-size:.9rem;margin-top:4px}
+  .tempo svg{width:15px;height:15px}
+  .barra{margin-top:14px}
+  .barra .trilho{height:4px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}
+  .barra .cheio{height:100%;width:0;background:var(--texto);border-radius:4px}
+  .barra .tempos{display:flex;justify-content:space-between;font-size:.75rem;color:var(--apagado);margin-top:5px}
+  .botoes{display:grid;gap:8px;margin-top:14px}
+  .botoes span{display:block;text-align:center;padding:9px;border-radius:10px;background:rgba(255,255,255,.08);font-size:.9rem;font-weight:700}
+  .atividade.troca{animation:entra .45s cubic-bezier(.2,.8,.2,1)}
+  @keyframes entra{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
 
-  ol.passos{list-style:none;counter-reset:p;display:grid;gap:12px;max-width:640px;margin:0 auto}
-  ol.passos li{counter-increment:p;display:flex;gap:14px;align-items:flex-start}
-  ol.passos li::before{content:counter(p);flex:0 0 34px;height:34px;border-radius:50%;display:grid;place-items:center;
-        font-weight:800;color:#1a1305;background:linear-gradient(135deg,var(--gold2),var(--gold3))}
-  ol.passos b{display:block}
-  ol.passos span{color:var(--muted);font-size:.95rem}
+  .modos{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:400px}
+  .modos button{font:inherit;font-size:.9rem;font-weight:700;color:var(--apagado);cursor:pointer;
+          background:var(--vidro);border:1px solid var(--borda);padding:8px 14px;border-radius:999px}
+  .modos button[aria-pressed="true"]{color:#1b1305;background:var(--ouro);border-color:var(--ouro)}
 
-  details{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 20px;max-width:640px;margin:0 auto 10px}
-  summary{cursor:pointer;font-weight:700;list-style:none}
+  /* ---------- seções ---------- */
+  section{padding:72px 0}
+  .h2{font-family:var(--display);font-weight:700;font-size:clamp(1.6rem,4.2vw,2.3rem);line-height:1.1;letter-spacing:-.01em;max-width:22ch}
+  .intro{color:var(--apagado);max-width:52ch;margin-top:12px}
+
+  /* recursos: lista em duas colunas, sem caixinhas iguais */
+  .recursos{display:grid;grid-template-columns:repeat(2,1fr);gap:0 56px;margin-top:40px}
+  .recurso{display:grid;grid-template-columns:44px 1fr;gap:4px 16px;padding:22px 0;border-top:1px solid var(--borda)}
+  .recurso .ic{grid-row:span 2;width:44px;height:44px;border-radius:13px;display:grid;place-items:center;
+          color:var(--ouro);background:rgba(236,194,65,.1)}
+  .recurso .ic svg{width:22px;height:22px}
+  .recurso h3{font-size:1.08rem;font-weight:700}
+  .recurso p{color:var(--apagado);font-size:.98rem}
+
+  /* instalar: é uma sequência de verdade, então tem número */
+  .instalar{background:linear-gradient(180deg,transparent,rgba(236,194,65,.045) 30%,transparent)}
+  .passos{list-style:none;counter-reset:passo;display:grid;grid-template-columns:repeat(4,1fr);gap:28px;margin-top:40px}
+  .passos li{counter-increment:passo}
+  .passos li::before{content:counter(passo);display:block;font-family:var(--display);font-weight:900;font-size:2.6rem;line-height:1;
+          background:linear-gradient(175deg,var(--ouro-claro),var(--ouro-fundo));-webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:12px}
+  .passos b{display:block;font-size:1.05rem;margin-bottom:4px}
+  .passos span{color:var(--apagado);font-size:.96rem}
+
+  /* perguntas */
+  .faq{margin-top:32px;max-width:720px}
+  details{border-top:1px solid var(--borda)}
+  details:last-child{border-bottom:1px solid var(--borda)}
+  summary{cursor:pointer;list-style:none;padding:20px 40px 20px 0;font-weight:700;font-size:1.05rem;position:relative}
   summary::-webkit-details-marker{display:none}
-  summary::after{content:"+";float:right;color:var(--gold);font-weight:800}
-  details[open] summary::after{content:"–"}
-  details p{color:var(--muted);margin-top:10px;font-size:.95rem}
+  summary::after{content:"";position:absolute;right:6px;top:50%;width:11px;height:11px;margin-top:-8px;
+          border-right:2px solid var(--ouro);border-bottom:2px solid var(--ouro);transform:rotate(45deg);transition:transform .25s}
+  details[open] summary::after{transform:rotate(-135deg);margin-top:-2px}
+  details p{color:var(--apagado);padding:0 0 20px;max-width:62ch}
 
+  /* final */
   .final{text-align:center}
-  footer{color:var(--muted);font-size:.85rem;text-align:center;padding:40px 0 50px;border-top:1px solid var(--line);margin-top:30px}
+  .final .h2{margin:0 auto}
+  .final .acoes{justify-content:center}
+  .final img{width:84px;height:84px;border-radius:24px;margin-bottom:22px;box-shadow:0 18px 50px -18px rgba(236,194,65,.6)}
+  footer{color:var(--apagado);font-size:.9rem;padding:36px 0 48px;border-top:1px solid var(--borda)}
+  footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
+
+  /* ---------- celular ---------- */
+  @media (max-width:860px){
+    .hero{padding-top:30px}
+    .hero .wrap{grid-template-columns:1fr;gap:40px}
+    .lead{max-width:none}
+    .recursos{grid-template-columns:1fr}
+    .passos{grid-template-columns:1fr 1fr}
+    .topo nav a:not(.mini-btn){display:none}
+    section{padding:52px 0}
+  }
+  @media (max-width:480px){
+    .passos{grid-template-columns:1fr}
+    .baixar{width:100%;justify-content:center}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none!important;transition:none!important}
+    html{scroll-behavior:auto}
+  }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <nav>
+
+<header class="topo" id="topo">
+  <div class="wrap">
     <a class="marca" href="#"><img src="favicon.png" alt="">RPM</a>
-    <a class="link" href="#instalar">Como instalar</a>
-  </nav>
+    <nav>
+      <a href="#recursos">Recursos</a>
+      <a href="#instalar">Como instalar</a>
+      <a class="mini-btn baixar-link" href="#">Baixar</a>
+    </nav>
+  </div>
+</header>
 
-  <header class="hero">
-    <img class="logo" src="logo.png" alt="Logo do RPM">
-    <h1>RPM</h1>
-    <p class="sub">Rich Presence Mobile</p>
-    <p class="tag">Mostre no Discord o que você está jogando, ouvindo e assistindo, direto do celular.</p>
-    <a class="btn" id="baixar" href="#">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
-      Baixar APK
-    </a>
-    <p class="info">Versão <span id="versao">1.1.1</span> · Android 8 ou mais novo · Grátis</p>
-  </header>
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <div>
+        <h1 class="titulo">
+          <span class="linha">Seu status</span>
+          <span class="linha">do Discord,</span>
+          <span class="linha">direto do celular.</span>
+        </h1>
+        <p class="lead">O RPM mostra no seu perfil o jogo, a música ou o anime do momento, com capa, tempo e botões. Sem PC e sem root.</p>
+        <div class="acoes">
+          <a class="baixar baixar-link" href="#">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+            Baixar o RPM
+          </a>
+          <p class="versao"><b>Versão <span class="num-versao">1.1.1</span></b><br>Grátis, para Android 8 ou mais novo</p>
+        </div>
+      </div>
 
-  <section>
-    <h2>O que o RPM faz</h2>
-    <div class="grade">
-      <div class="card">
-        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></div>
-        <h3>Custom RPC</h3><p>Monte seu status do zero: textos, imagem por link ou da galeria e tempo.</p>
-      </div>
-      <div class="card">
-        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4"/><circle cx="15.5" cy="11" r=".6"/><circle cx="17.5" cy="13" r=".6"/></svg></div>
-        <h3>Presets de jogos</h3><p>Centenas de jogos de PlayStation, Xbox, PC, Switch e celular, com capa oficial. Tem até GTA 6.</p>
-      </div>
-      <div class="card">
-        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
-        <h3>Músicas</h3><p>Mostra a música, o artista, a capa do álbum e a barra de progresso.</p>
-      </div>
-      <div class="card">
-        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4Z"/></svg></div>
-        <h3>Vídeos e animes</h3><p>Thumbnail do YouTube e, nos apps de anime, o nome, o episódio e a capa.</p>
-      </div>
-      <div class="card">
-        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2" transform="rotate(12 12 12)"/><rect x="10" y="10" width="4" height="4" transform="rotate(12 12 12)"/></svg></div>
-        <h3>Roblox</h3><p>Vincule a conta e mostre o jogo em que você está, com botão para entrar junto.</p>
-      </div>
-      <div class="card">
-        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></div>
-        <h3>Detecção automática</h3><p>Percebe o app aberto e atualiza seu status sozinho. Você escolhe quais apps.</p>
+      <div class="palco">
+        <div class="perfil" aria-live="polite">
+          <div class="banner"></div>
+          <div class="quem">
+            <div class="avatar" aria-hidden="true">R</div>
+            <div class="nome">Você</div>
+            <div class="usuario">@seu.perfil</div>
+          </div>
+          <div class="atividade" id="atividade"></div>
+        </div>
+        <div class="modos" role="group" aria-label="Ver exemplo de status">
+          <button type="button" data-modo="jogo">Jogo</button>
+          <button type="button" data-modo="musica">Música</button>
+          <button type="button" data-modo="anime">Anime</button>
+          <button type="button" data-modo="roblox">Roblox</button>
+          <button type="button" data-modo="custom">Do seu jeito</button>
+        </div>
       </div>
     </div>
   </section>
 
-  <section id="instalar">
-    <h2>Como instalar</h2>
-    <ol class="passos">
-      <li><div><b>Baixe o APK</b><span>Toque em "Baixar APK" lá em cima.</span></div></li>
-      <li><div><b>Abra o arquivo</b><span>Se o Android pedir, permita instalar apps desta fonte (o navegador ou o gerenciador de arquivos).</span></div></li>
-      <li><div><b>Aviso do Play Protect</b><span>Como o RPM não está na Play Store, pode aparecer um aviso. Toque em "Mais detalhes" e depois em "Instalar mesmo assim".</span></div></li>
-      <li><div><b>Entre com o Discord</b><span>Faça login pelo site oficial do Discord dentro do app e pronto.</span></div></li>
-    </ol>
+  <section id="recursos">
+    <div class="wrap">
+      <h2 class="h2">Tudo o que você faz no celular, no seu perfil</h2>
+      <p class="intro">Escolha um modo, ligue e pode fechar o app. O RPM continua mostrando seu status em segundo plano.</p>
+      <div class="recursos">
+        <div class="recurso">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4"/><path d="M15 11h.01M18 13h.01"/></svg></div>
+          <h3>Presets de jogos</h3><p>Jogos de PlayStation, Xbox, PC, Switch e celular com a capa oficial. PlayStation e Xbox aparecem com o selo do console. Já tem GTA 6.</p>
+        </div>
+        <div class="recurso">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
+          <h3>Músicas</h3><p>A música que está tocando, com artista, capa do álbum e barra de progresso. Funciona com Spotify, YouTube Music e outros.</p>
+        </div>
+        <div class="recurso">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4Z"/></svg></div>
+          <h3>Vídeos e animes</h3><p>Thumbnail do vídeo no YouTube. Nos apps de anime, mostra o nome, o episódio e a capa.</p>
+        </div>
+        <div class="recurso">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2" transform="rotate(12 12 12)"/><rect x="10" y="10" width="4" height="4" transform="rotate(12 12 12)"/></svg></div>
+          <h3>Roblox</h3><p>Vincule a conta e mostre o jogo em que você está, com botão para seus amigos entrarem junto.</p>
+        </div>
+        <div class="recurso">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></div>
+          <h3>Detecção automática</h3><p>Percebe qual app está aberto e atualiza o status sozinho. Você escolhe quais apps contam.</p>
+        </div>
+        <div class="recurso">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></div>
+          <h3>Status do seu jeito</h3><p>Escreva os textos, escolha a imagem por link ou da galeria e defina o tempo.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="instalar" id="instalar">
+    <div class="wrap">
+      <h2 class="h2">Instale em um minuto</h2>
+      <ol class="passos">
+        <li><b>Baixe o APK</b><span>Toque em "Baixar o RPM" nesta página.</span></li>
+        <li><b>Abra o arquivo</b><span>Se o Android pedir, permita instalar apps vindos do navegador ou do gerenciador de arquivos.</span></li>
+        <li><b>Passe pelo aviso</b><span>Pode aparecer o Play Protect, porque o RPM não está na Play Store. Toque em "Mais detalhes" e em "Instalar mesmo assim".</span></li>
+        <li><b>Entre com o Discord</b><span>Faça login pelo site do Discord dentro do app e escolha um modo.</span></li>
+      </ol>
+    </div>
   </section>
 
   <section>
-    <h2>Perguntas</h2>
-    <details><summary>Preciso de PC ou de root?</summary><p>Não. O RPM funciona só no celular, sem root.</p></details>
-    <details><summary>Onde fica meu login?</summary><p>O acesso à sua conta fica guardado criptografado só no seu celular. Sua senha não é salva.</p></details>
-    <details><summary>Tem algum risco?</summary><p>Como outros apps de Rich Presence no celular, o RPM usa a sua conta para mostrar o status, o que vai contra os Termos do Discord. O risco de punição é pequeno, mas existe. Use por sua conta e risco.</p></details>
-    <details><summary>Atualizou e agora?</summary><p>É só baixar o APK novo e instalar por cima. Suas configurações continuam.</p></details>
+    <div class="wrap">
+      <h2 class="h2">Perguntas</h2>
+      <div class="faq">
+        <details><summary>Preciso de PC ou de root?</summary><p>Não. O RPM funciona só no celular, sem root e sem deixar nada ligado no computador.</p></details>
+        <details><summary>Onde fica o meu login?</summary><p>O acesso à sua conta fica guardado criptografado apenas no seu celular. Sua senha não é salva.</p></details>
+        <details><summary>Tem algum risco para a minha conta?</summary><p>Como os outros apps de Rich Presence para celular, o RPM usa a sua conta para mostrar o status, o que vai contra os Termos do Discord. O risco de punição é pequeno, mas existe. Use por sua conta e risco.</p></details>
+        <details><summary>Saiu versão nova. Como atualizo?</summary><p>Baixe o APK novo aqui e instale por cima. Suas configurações continuam.</p></details>
+        <details><summary>Por que não vejo os botões no meu próprio status?</summary><p>O Discord esconde os botões do status no seu próprio perfil. Seus amigos veem normalmente.</p></details>
+      </div>
+    </div>
   </section>
 
   <section class="final">
-    <h2>Pronto pra brilhar no Discord?</h2>
-    <a class="btn" id="baixar2" href="#">Baixar APK</a>
+    <div class="wrap">
+      <img src="logo.png" alt="Logo do RPM">
+      <h2 class="h2">Deixe seu perfil sempre em movimento</h2>
+      <div class="acoes">
+        <a class="baixar baixar-link" href="#">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+          Baixar o RPM
+        </a>
+      </div>
+    </div>
   </section>
+</main>
 
-  <footer>RPM · Rich Presence Mobile<br>Projeto independente, sem ligação com o Discord.</footer>
-</div>
+<footer>
+  <div class="wrap">
+    <span>RPM, Rich Presence Mobile</span>
+    <span>Projeto independente, sem ligação com o Discord.</span>
+  </div>
+</footer>
+
 <script>
   // Link do download: troque só aqui.
   var DOWNLOAD = "";
-  ["baixar","baixar2"].forEach(function(id){
-    var a = document.getElementById(id);
+
+  document.querySelectorAll(".baixar-link").forEach(function (a) {
     if (DOWNLOAD) { a.href = DOWNLOAD; a.target = "_blank"; a.rel = "noopener"; }
-    else { a.href = "#"; a.addEventListener("click", function(e){ e.preventDefault(); alert("Download em breve!"); }); }
+    else a.addEventListener("click", function (e) { e.preventDefault(); alert("O download sai em breve."); });
   });
+
+  // Barra do topo ganha borda quando a página rola.
+  var topo = document.getElementById("topo");
+  addEventListener("scroll", function () { topo.classList.toggle("rolou", scrollY > 8); }, { passive: true });
+
+  // ---------- exemplos de status ----------
+  var ic = {
+    controle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4"/><path d="M15 11h.01M18 13h.01"/></svg>',
+    nota: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
+    play: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4Z"/></svg>',
+    bloco: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2" transform="rotate(12 12 12)"/><rect x="10" y="10" width="4" height="4" transform="rotate(12 12 12)"/></svg>',
+    lapis: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+    console: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="3" width="14" height="18" rx="3"/></svg>'
+  };
+  var modos = {
+    jogo:   { cab: "Jogando no PlayStation", plat: true, capa: "linear-gradient(135deg,#ff4fa3,#7b2ff7 55%,#1b1a4a)", icone: ic.controle,
+              t1: "Grand Theft Auto VI", t2: "Explorando Vice City", t3: "Modo história", tempo: 1834 },
+    musica: { cab: "Ouvindo música", capa: "linear-gradient(135deg,#f6d365,#fda085 50%,#7a2e1c)", icone: ic.nota,
+              t1: "Noite em Neon", t2: "Os Exemplares", t3: "Álbum Madrugada", barra: [72, 198] },
+    anime:  { cab: "Assistindo anime", capa: "linear-gradient(135deg,#43cea2,#185a9d)", icone: ic.play,
+              t1: "Assistindo Lâmina Celeste", t2: "Episódio 12: O último portão", t3: "", barra: [611, 1420] },
+    roblox: { cab: "Jogando Roblox", capa: "linear-gradient(135deg,#e8e8e8,#8a8a8a 60%,#3a3a3a)", icone: ic.bloco,
+              t1: "Obby Infinito", t2: "Fase 48 de 100", t3: "", tempo: 742, botoes: ["Entrar no jogo", "Página do jogo"] },
+    custom: { cab: "Jogando", capa: "linear-gradient(135deg,#FBE27A,#B9861F)", icone: ic.lapis,
+              t1: "Estudando pra prova", t2: "Matemática", t3: "Não perturbe", tempo: 3600 }
+  };
+  var ordem = ["jogo", "musica", "anime", "roblox", "custom"];
+  var atual = 0, inicio = 0, relogio = null, ciclo = null;
+  var caixa = document.getElementById("atividade");
+  var botoes = document.querySelectorAll(".modos button");
+  var calmo = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function mmss(s) {
+    s = Math.max(0, Math.floor(s));
+    var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+    var p = function (n) { return (n < 10 ? "0" : "") + n; };
+    return h ? h + ":" + p(m) + ":" + p(x) : m + ":" + p(x);
+  }
+
+  function mostra(i) {
+    atual = i;
+    var m = modos[ordem[i]];
+    botoes.forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.modo === ordem[i]); });
+    var html =
+      '<div class="cab">' + (m.plat ? '<span class="plat">' + ic.console + '</span>' : '') + m.cab + '</div>' +
+      '<div class="corpo-atv"><div class="capa" style="background:' + m.capa + '">' + m.icone + '</div>' +
+      '<div class="txt"><div class="t1">' + m.t1 + '</div><div class="t2">' + m.t2 + '</div>' +
+      (m.t3 ? '<div class="t3">' + m.t3 + '</div>' : '') +
+      (m.tempo ? '<div class="tempo">' + ic.controle + '<span id="cron"></span></div>' : '') +
+      '</div></div>' +
+      (m.barra ? '<div class="barra"><div class="trilho"><div class="cheio" id="cheio"></div></div>' +
+                 '<div class="tempos"><span id="pos"></span><span>' + mmss(m.barra[1]) + '</span></div></div>' : '') +
+      (m.botoes ? '<div class="botoes">' + m.botoes.map(function (b) { return '<span>' + b + '</span>'; }).join("") + '</div>' : '');
+    caixa.innerHTML = html;
+    caixa.classList.remove("troca"); void caixa.offsetWidth; caixa.classList.add("troca");
+    inicio = Date.now();
+    clearInterval(relogio);
+    tic(); relogio = setInterval(tic, 1000);
+  }
+
+  function tic() {
+    var m = modos[ordem[atual]], passou = (Date.now() - inicio) / 1000;
+    var cron = document.getElementById("cron");
+    if (cron) cron.textContent = mmss(m.tempo + passou);
+    if (m.barra) {
+      var pos = Math.min(m.barra[0] + passou, m.barra[1]);
+      document.getElementById("pos").textContent = mmss(pos);
+      document.getElementById("cheio").style.width = (pos / m.barra[1] * 100) + "%";
+    }
+  }
+
+  function roda() { if (!calmo) ciclo = setInterval(function () { mostra((atual + 1) % ordem.length); }, 6000); }
+
+  botoes.forEach(function (b) {
+    b.addEventListener("click", function () {
+      clearInterval(ciclo); // quem escolheu um modo não quer que ele troque sozinho
+      mostra(ordem.indexOf(b.dataset.modo));
+    });
+  });
+
+  mostra(0);
+  roda();
 </script>
 </body>
 </html>
