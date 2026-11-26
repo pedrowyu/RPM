@@ -21,7 +21,6 @@ import com.pedrowyu.rpm.data.DiscordUser
 import com.pedrowyu.rpm.data.TokenStore
 import com.pedrowyu.rpm.service.PresenceService
 import com.pedrowyu.rpm.ui.HomeScreen
-import com.pedrowyu.rpm.ui.NativeLoginScreen
 import com.pedrowyu.rpm.ui.TokenLoginScreen
 import com.pedrowyu.rpm.ui.WelcomeScreen
 import com.pedrowyu.rpm.ui.theme.RpmColors
@@ -38,7 +37,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen { Welcome, Login, TokenLogin, Home }
+private enum class Screen { Welcome, TokenLogin, Home }
 
 @Composable
 private fun RpmApp(store: TokenStore) {
@@ -93,13 +92,7 @@ private fun RpmApp(store: TokenStore) {
             when (s) {
                 Screen.Welcome -> WelcomeScreen(
                     onSiteLogin = { siteLogin = true },
-                    onDiscordLogin = { screen = Screen.Login },
                     onTokenLogin = { screen = Screen.TokenLogin },
-                )
-                Screen.Login -> NativeLoginScreen(
-                    onBack = { screen = Screen.Welcome },
-                    onTokenFallback = { screen = Screen.TokenLogin },
-                    onToken = onToken,
                 )
                 Screen.TokenLogin -> TokenLoginScreen(onBack = { screen = Screen.Welcome }, onToken = onToken)
                 Screen.Home -> HomeScreen(user = user, onLogout = logout)

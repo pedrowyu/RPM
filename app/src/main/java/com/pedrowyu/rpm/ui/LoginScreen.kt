@@ -39,7 +39,7 @@ import org.json.JSONArray
 // ---------- Boas-vindas ----------
 
 @Composable
-fun WelcomeScreen(onSiteLogin: () -> Unit, onDiscordLogin: () -> Unit, onTokenLogin: () -> Unit) {
+fun WelcomeScreen(onSiteLogin: () -> Unit, onTokenLogin: () -> Unit) {
     Box(Modifier.fillMaxSize().glowBackground()) {
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 24.dp, vertical = 16.dp),
@@ -60,8 +60,6 @@ fun WelcomeScreen(onSiteLogin: () -> Unit, onDiscordLogin: () -> Unit, onTokenLo
 
             Spacer(Modifier.weight(1f))
             GradientButton("Entrar com Discord", onSiteLogin, Modifier.fillMaxWidth())
-            Spacer(Modifier.height(10.dp))
-            GhostButton("Entrar com e-mail e senha", onDiscordLogin, Modifier.fillMaxWidth())
             Spacer(Modifier.height(4.dp))
             TextButton(onClick = onTokenLogin) { Text("Tenho um token", color = RpmColors.Muted) }
             Row(verticalAlignment = Alignment.CenterVertically) {

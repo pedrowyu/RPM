@@ -1,5 +1,9 @@
 package com.pedrowyu.rpm.ui
 
+import androidx.compose.material.icons.rounded.Check
+
+import androidx.compose.ui.graphics.Color
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -197,10 +201,25 @@ private fun SettingsScreen(user: DiscordUser?, onLogout: () -> Unit, onBack: () 
             }
 
             SectionCard("Idioma") {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Uma opção por linha: em inglês os nomes ficavam apertados lado a lado.
+                Column {
                     listOf("auto" to "Automático", "pt" to "Português", "en" to "English").forEach { (m, nome) ->
-                        TextButton(onClick = { I18n.escolher(context, m) }) {
-                            Text(nome, color = if (I18n.modo == m) RpmColors.Gold else RpmColors.Muted, fontWeight = FontWeight.SemiBold)
+                        val sel = I18n.modo == m
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (sel) RpmColors.Gold.copy(alpha = 0.12f) else Color.Transparent)
+                                .clickable { I18n.escolher(context, m) }
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                nome, Modifier.weight(1f),
+                                color = if (sel) RpmColors.Gold else RpmColors.Text,
+                                fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
+                            )
+                            if (sel) Icon(Icons.Rounded.Check, null, tint = RpmColors.Gold, modifier = Modifier.size(20.dp))
                         }
                     }
                 }
@@ -212,7 +231,7 @@ private fun SettingsScreen(user: DiscordUser?, onLogout: () -> Unit, onBack: () 
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text("RPM · Rich Presence Mobile", fontWeight = FontWeight.SemiBold)
-                        Text("Versão 1.2", style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
+                        Text("Versão 2.0", style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
                     }
                 }
             }
