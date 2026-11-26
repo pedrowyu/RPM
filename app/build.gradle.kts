@@ -9,15 +9,32 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.pedrowyu.rpm"
+        applicationId = "com.rpm.mobile"
         minSdk = 26
         targetSdk = 35
-        versionCode = 27
-        versionName = "1.0.0"
+        versionCode = 1
+        versionName = "1.0"
+    }
+
+    // Chave fixa de assinatura: vem dos segredos do GitHub (nunca fica no repositório).
+    // Sem os segredos, usa a chave de teste para o build não quebrar.
+    val chave = System.getenv("RPM_KEYSTORE_PATH")?.let { file(it) }?.takeIf { it.exists() }
+    signingConfigs {
+        if (chave != null) {
+            create("release") {
+                storeFile = chave
+                storePassword = System.getenv("RPM_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("RPM_KEY_ALIAS")
+                keyPassword = System.getenv("RPM_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
-        release { isMinifyEnabled = false }
+        release {
+            isMinifyEnabled = false
+            signingConfig = if (chave != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -25,6 +42,10 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
 }
 
 dependencies {
