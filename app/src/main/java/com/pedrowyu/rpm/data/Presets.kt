@@ -48,6 +48,7 @@ object Presets {
 
     val appRpm = listOf(
         PresetGroup("PlayStation", listOf(
+            Preset("Grand Theft Auto VI", steam = false, wiki = "Grand Theft Auto VI"),
             Preset("God of War Ragnarök"),
             Preset("God of War", wiki = "God of War 2018 video game"),
             Preset("Marvel's Spider-Man 2"),
@@ -72,6 +73,7 @@ object Presets {
             Preset("EA Sports FC 25"),
         )),
         PresetGroup("Xbox", listOf(
+            Preset("Grand Theft Auto VI", steam = false, wiki = "Grand Theft Auto VI"),
             Preset("Halo Infinite"),
             Preset("Halo: The Master Chief Collection"),
             Preset("Forza Horizon 5"),
