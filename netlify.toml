@@ -1,6 +1,5 @@
-# Site do RPM (pasta site/). Só republica quando algo dentro de site/ mudar.
+# Site do RPM (pasta site/), publicado pelo Netlify a cada envio.
 [build]
   base = "site"
   publish = "."
   command = "echo 'site estático'"
-  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- ."
