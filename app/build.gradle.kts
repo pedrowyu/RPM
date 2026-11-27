@@ -12,8 +12,8 @@ android {
         applicationId = "com.rpm.mobile"
         minSdk = 26
         targetSdk = 35
-        versionCode = 20
-        versionName = "2.5"
+        versionCode = 21
+        versionName = "2.6"
     }
 
     // Chave fixa de assinatura: vem dos segredos do GitHub (nunca fica no repositório).

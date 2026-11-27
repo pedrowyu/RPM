@@ -93,6 +93,26 @@ fun AutoScreen(onBack: () -> Unit) {
                     }
                 }
 
+                SectionCard("Ao sair do app") {
+                    var manter by remember { mutableIntStateOf(com.pedrowyu.rpm.data.Prefs(context).autoManter) }
+                    Text(
+                        "Abrir o Discord para ver seu perfil ou voltar ao RPM nunca tira o status.",
+                        style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted,
+                    )
+                    listOf(
+                        0 to "O status some na hora",
+                        5 to "Mantém por 5 minutos",
+                        10 to "Mantém por 10 minutos",
+                        30 to "Mantém por 30 minutos",
+                        -1 to "Mantém até abrir outro app da lista",
+                    ).forEach { (v, nome) ->
+                        OpcaoComPrevia(nome, manter == v, {
+                            manter = v
+                            com.pedrowyu.rpm.data.Prefs(context).autoManter = v
+                        })
+                    }
+                }
+
                 if (auto && diag.isNotEmpty()) {
                     SectionCard("Diagnóstico") {
                         diag.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted) }
