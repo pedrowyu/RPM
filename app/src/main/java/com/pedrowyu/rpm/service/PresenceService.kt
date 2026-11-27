@@ -193,6 +193,8 @@ class PresenceService : Service() {
             var appId: String? = null
             val icones = mutableMapOf<String, String?>()   // pacote -> imagem pronta (null = não achou)
             // Para o diagnóstico (a pessoa volta para o RPM para ver, então guarda o que veio antes).
+            var ultimoApp: AppDetector.Foreground? = null   // último app da lista que apareceu
+            var fora = 0L                                    // desde quando a pessoa saiu dele
             var ultimoVisto = "nenhum ainda"
             var ultimoEnvio = "nada ainda"
             val hora = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault())
@@ -202,7 +204,26 @@ class PresenceService : Service() {
                 val fg = leitura.getOrNull()
                 // Lista vazia = qualquer app; com itens, só os escolhidos.
                 val allowed = prefs.selectedApps
-                val app = fg?.takeIf { allowed.isEmpty() || it.packageName in allowed }
+                // Abrir o Discord (para ver o perfil) ou o próprio RPM não conta como troca de app.
+                val transparente = detector.bruto.let { it == packageName || it?.startsWith("com.discord") == true }
+                val naLista = fg?.takeIf { allowed.isEmpty() || it.packageName in allowed }
+                val manter = prefs.autoManter
+                val agora = System.currentTimeMillis()
+                if (naLista != null) {
+                    fora = 0L
+                    ultimoApp = naLista
+                } else if (!transparente && fora == 0L) {
+                    fora = agora
+                }
+                val app = when {
+                    naLista != null -> naLista
+                    ultimoApp == null -> null
+                    transparente -> ultimoApp
+                    manter < 0 -> ultimoApp                                   // até abrir outro da lista
+                    manter > 0 && agora - fora < manter * 60_000L -> ultimoApp // ainda dentro do tempo
+                    else -> null
+                }
+                if (app == null) ultimoApp = null
                 val chave = app?.packageName
                 if (fg != null) {
                     val naLista = allowed.isEmpty() || fg.packageName in allowed
@@ -221,7 +242,8 @@ class PresenceService : Service() {
                     "App considerado: " + (fg?.let { "${it.label} (${it.packageName})" } ?: "nenhum (tela inicial, RPM ou sistema)"),
                     "Sua lista: " + if (allowed.isEmpty()) "vazia (vale qualquer app)" else
                         "${allowed.size} app(s) · ${if (fg != null && fg.packageName in allowed) "este está na lista" else "este NÃO está na lista"}",
-                    "Mandado ao Discord: " + (app?.label ?: "nada"),
+                    "Mandado ao Discord: " + (app?.label ?: "nada") +
+                        if (naLista == null && app != null) " (mantido depois de sair do app)" else "",
                 )
                 if (chave != last) {
                     last = chave

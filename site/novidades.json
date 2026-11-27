@@ -1,5 +1,16 @@
 [
   {
+    "versao": "2.6",
+    "itens": [
+      "Detecção automática: abrir o Discord para ver seu perfil ou voltar ao RPM não apaga mais o status.",
+      "Nova opção \"Ao sair do app\": o status some na hora, fica 5, 10 ou 30 minutos, ou só troca quando abrir outro app da lista."
+    ],
+    "itens_en": [
+      "Auto detection: opening Discord to check your profile or going back to RPM no longer clears the status.",
+      "New \"When leaving the app\" option: status disappears right away, stays 5, 10 or 30 minutes, or only changes when another listed app opens."
+    ]
+  },
+  {
     "versao": "2.5",
     "itens": [
       "Diagnóstico na tela de Detecção automática, para achar por que um app não aparece."

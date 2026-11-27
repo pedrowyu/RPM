@@ -64,6 +64,14 @@ class Prefs(context: Context) {
         get() = p.getStringSet("auto_apps", emptySet())?.toSet() ?: emptySet()
         set(v) = p.edit().putStringSet("auto_apps", v).apply()
 
+    /**
+     * Detecção automática: por quantos minutos o status continua depois que a pessoa sai
+     * do app. 0 = some na hora; -1 = só troca quando abrir outro app da lista.
+     */
+    var autoManter: Int
+        get() = p.getInt("auto_manter", 10)
+        set(v) = p.edit().putInt("auto_manter", v).apply()
+
     // ---------- 2.3 ----------
 
     /** Status do Custom guardados com nome. */

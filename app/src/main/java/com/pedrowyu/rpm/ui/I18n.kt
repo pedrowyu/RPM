@@ -170,6 +170,13 @@ object I18n {
             "Android stops background apps to save battery. Allow RPM so your status doesn't vanish with the screen off or the app closed.",
         "Xiaomi, Redmi e POCO: em Ajustes > Apps > RPM, ative também \"Início automático\" e deixe a bateria em \"Sem restrições\"." to
             "Xiaomi, Redmi and POCO: in Settings > Apps > RPM, also turn on \"Autostart\" and set battery to \"No restrictions\".",
+        "Ao sair do app" to "When leaving the app",
+        "Abrir o Discord para ver seu perfil ou voltar ao RPM nunca tira o status." to
+            "Opening Discord to check your profile or going back to RPM never removes the status.",
+        "O status some na hora" to "Status disappears right away", "Mantém por 5 minutos" to "Keep for 5 minutes",
+        "Mantém por 10 minutos" to "Keep for 10 minutes", "Mantém por 30 minutos" to "Keep for 30 minutes",
+        "Mantém até abrir outro app da lista" to "Keep until another listed app opens",
+        "Diagnóstico" to "Diagnostics",
         // presets: busca e favoritos
         "Buscar jogo" to "Search game", "Favoritos" to "Favorites", "Nenhum jogo encontrado." to "No game found.",
         // atualizações e backup
