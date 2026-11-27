@@ -33,7 +33,27 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val store = TokenStore(this)
         com.pedrowyu.rpm.ui.I18n.iniciar(this)
+        ligarUltimoSePedido(intent)
         setContent { RpmTheme { RpmApp(store) } }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        ligarUltimoSePedido(intent)
+    }
+
+    /** Veio do bloco das configurações rápidas: liga o último status do Custom. */
+    private fun ligarUltimoSePedido(i: android.content.Intent?) {
+        if (i?.getBooleanExtra(EXTRA_LIGAR_ULTIMO, false) != true) return
+        i.removeExtra(EXTRA_LIGAR_ULTIMO)
+        val prefs = com.pedrowyu.rpm.data.Prefs(this)
+        val ultimo = prefs.ultimo ?: return
+        if (TokenStore(this).get() == null) return
+        PresenceService.start(this, ultimo.toActivity(prefs.appId))
+    }
+
+    companion object {
+        const val EXTRA_LIGAR_ULTIMO = "rpm_ligar_ultimo"
     }
 }
 

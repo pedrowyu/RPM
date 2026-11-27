@@ -1,5 +1,15 @@
 package com.pedrowyu.rpm.ui
 
+import com.pedrowyu.rpm.data.Atualizacao
+
+import androidx.compose.ui.graphics.Brush
+
+import androidx.compose.material.icons.rounded.SystemUpdate
+
+import androidx.activity.result.contract.ActivityResultContracts
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+
 import androidx.compose.material.icons.rounded.Check
 
 import androidx.compose.ui.graphics.Color
@@ -47,6 +57,7 @@ private sealed interface Route {
     object Roblox : Route
     object Auto : Route
     object Settings : Route
+    object Novidades : Route
 }
 
 @Composable
@@ -63,7 +74,8 @@ fun HomeScreen(user: DiscordUser?, onLogout: () -> Unit) {
             Route.Music -> MediaScreen("Músicas", listening = true) { route = Route.Home }
             Route.Roblox -> RobloxScreen { route = Route.Home }
             Route.Auto -> AutoScreen { route = Route.Home }
-            Route.Settings -> SettingsScreen(user, onLogout) { route = Route.Home }
+            Route.Settings -> SettingsScreen(user, onLogout, onNovidades = { route = Route.Novidades }) { route = Route.Home }
+            Route.Novidades -> NovidadesScreen { route = Route.Settings }
         }
     }
 }
@@ -72,6 +84,43 @@ fun HomeScreen(user: DiscordUser?, onLogout: () -> Unit) {
 private fun FuncoesGrid(user: DiscordUser?, go: (Route) -> Unit) {
     val auto by PresenceService.auto.collectAsState()
     val running by PresenceService.running.collectAsState()
+    val context = LocalContext.current
+    val prefs = remember { com.pedrowyu.rpm.data.Prefs(context) }
+
+    var nova by remember { mutableStateOf<Atualizacao.Versao?>(null) }
+    var notaAtual by remember { mutableStateOf<Atualizacao.Nota?>(null) }
+    LaunchedEffect(Unit) {
+        nova = Atualizacao.novaVersao(context)
+        // Acabou de atualizar? Mostra uma vez o que mudou nesta versão.
+        val inst = Atualizacao.instalada(context)
+        if (prefs.novidadesVistas < inst.codigo) {
+            notaAtual = Atualizacao.novidades().firstOrNull { it.versao == inst.nome }
+            if (notaAtual == null) prefs.novidadesVistas = inst.codigo
+        }
+    }
+    notaAtual?.let { n ->
+        AlertDialog(
+            onDismissRequest = { prefs.novidadesVistas = Atualizacao.instalada(context).codigo; notaAtual = null },
+            containerColor = RpmColors.BgElev,
+            title = { Text("Novidades da versão ${n.versao}") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (if (I18n.ingles && n.itensEn.isNotEmpty()) n.itensEn else n.itens).forEach {
+                        Row {
+                            Text("•", color = RpmColors.Gold, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.width(8.dp))
+                            Text(it, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { prefs.novidadesVistas = Atualizacao.instalada(context).codigo; notaAtual = null }) {
+                    Text("Legal!", color = RpmColors.Gold)
+                }
+            },
+        )
+    }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -89,6 +138,32 @@ private fun FuncoesGrid(user: DiscordUser?, go: (Route) -> Unit) {
         }
 
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            nova?.let { v ->
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+                        .background(Brush.linearGradient(listOf(RpmColors.Gold.copy(alpha = 0.22f), RpmColors.Gold.copy(alpha = 0.06f))))
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.SystemUpdate, null, tint = RpmColors.Gold)
+                        Spacer(Modifier.width(10.dp))
+                        Column {
+                            Text("Nova versão ${v.nome} disponível", fontWeight = FontWeight.Bold)
+                            Text("Baixe e instale por cima. Suas configurações continuam.",
+                                style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GradientButton("Baixar", {
+                            runCatching {
+                                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(Atualizacao.APK)))
+                            }
+                        }, Modifier.weight(1f))
+                        GhostButton("Novidades", { go(Route.Novidades) }, Modifier.weight(1f))
+                    }
+                }
+            }
             SectionLabel("Funções")
             FuncGrid(
                 listOf(
@@ -161,10 +236,35 @@ private fun FuncCard(item: FuncItem, modifier: Modifier = Modifier, onClick: () 
 // ---------- Ajustes ----------
 
 @Composable
-private fun SettingsScreen(user: DiscordUser?, onLogout: () -> Unit, onBack: () -> Unit) {
+private fun SettingsScreen(user: DiscordUser?, onLogout: () -> Unit, onNovidades: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { com.pedrowyu.rpm.data.Prefs(context) }
     var appId by remember { mutableStateOf(prefs.appId) }
+    val instalada = remember { Atualizacao.instalada(context) }
+    val scope = rememberCoroutineScope()
+    var verificacao by remember { mutableStateOf<String?>(null) }
+    var backupMsg by remember { mutableStateOf<String?>(null) }
+
+    // Backup: status salvos, favoritos e ajustes num arquivo .json (sem token nem sessão do Roblox).
+    val exportar = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) backupMsg = runCatching {
+            val o = org.json.JSONObject()
+                .put("app", "RPM").put("backup", 1).put("versao", instalada.nome)
+                .put("idioma", I18n.modo).put("prefs", prefs.exportar())
+            context.contentResolver.openOutputStream(uri)!!.use { it.write(o.toString(2).toByteArray()) }
+            "Backup salvo."
+        }.getOrElse { "Não deu para salvar: ${it.message}" }
+    }
+    val importar = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) backupMsg = runCatching {
+            val o = org.json.JSONObject(context.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() })
+            require(o.optString("app") == "RPM") { "esse arquivo não é um backup do RPM" }
+            prefs.importar(o.getJSONObject("prefs"))
+            o.optString("idioma").takeIf { it.isNotBlank() }?.let { I18n.escolher(context, it) }
+            appId = prefs.appId
+            "Backup restaurado."
+        }.getOrElse { "Não deu para restaurar: ${it.message}" }
+    }
 
 
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -225,14 +325,48 @@ private fun SettingsScreen(user: DiscordUser?, onLogout: () -> Unit, onBack: () 
                 }
             }
 
-            SectionCard("Sobre") {
+            SectionCard("Atualizações") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Info, null, tint = RpmColors.Gold)
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text("RPM · Rich Presence Mobile", fontWeight = FontWeight.SemiBold)
-                        Text("Versão 2.2", style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
+                        Text("Versão ${instalada.nome}", style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
                     }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    GhostButton("Novidades", onNovidades, Modifier.weight(1f))
+                    GhostButton("Verificar", {
+                        verificacao = "Verificando…"
+                        scope.launch {
+                            val v = Atualizacao.novaVersao(context)
+                            verificacao = if (v != null) "Nova versão ${v.nome} disponível" else "Você está na versão mais nova."
+                        }
+                    }, Modifier.weight(1f))
+                }
+                verificacao?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall,
+                        color = if (it.startsWith("Nova")) RpmColors.Gold else RpmColors.Muted)
+                    if (it.startsWith("Nova")) GradientButton("Baixar", {
+                        runCatching {
+                            context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(Atualizacao.APK)))
+                        }
+                    }, Modifier.fillMaxWidth())
+                }
+            }
+
+            SectionCard("Backup") {
+                Text(
+                    "Leve seus status salvos, favoritos e ajustes para outro celular. O login não vai junto.",
+                    style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    GhostButton("Exportar", { exportar.launch("rpm-backup.json") }, Modifier.weight(1f))
+                    GhostButton("Importar", { importar.launch(arrayOf("application/json", "text/plain", "*/*")) }, Modifier.weight(1f))
+                }
+                backupMsg?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall,
+                        color = if (it.startsWith("Não")) RpmColors.Danger else RpmColors.Online)
                 }
             }
 

@@ -26,6 +26,18 @@
             </intent-filter>
         </activity>
 
+        <!-- Bloco "RPM" nas configurações rápidas -->
+        <service
+            android:name=".service.RpmTile"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_rpm"
+            android:label="RPM"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <service
             android:name=".service.PresenceService"
             android:exported="false"

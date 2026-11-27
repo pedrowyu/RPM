@@ -63,4 +63,60 @@ class Prefs(context: Context) {
     var selectedApps: Set<String>
         get() = p.getStringSet("auto_apps", emptySet())?.toSet() ?: emptySet()
         set(v) = p.edit().putStringSet("auto_apps", v).apply()
+
+    // ---------- 2.3 ----------
+
+    /** Status do Custom guardados com nome. */
+    var salvos: List<StatusSalvo>
+        get() = StatusSalvo.lista(p.getString("salvos", null))
+        set(v) = p.edit().putString("salvos", StatusSalvo.paraJson(v)).apply()
+
+    /** Último status do Custom ligado (o bloco das configurações rápidas religa este). */
+    var ultimo: StatusSalvo?
+        get() = p.getString("ultimo", null)?.let { runCatching { StatusSalvo.fromJson(org.json.JSONObject(it)) }.getOrNull() }
+        set(v) = p.edit().apply { if (v == null) remove("ultimo") else putString("ultimo", v.toJson().toString()) }.apply()
+
+    /** Presets fixados no topo: "Plataforma/Nome". */
+    var favoritos: Set<String>
+        get() = p.getStringSet("favoritos", emptySet())!!.toSet()
+        set(v) = p.edit().putStringSet("favoritos", v).apply()
+
+    /** Última versão cujas novidades a pessoa já viu. */
+    var novidadesVistas: Long
+        get() = p.getLong("novidades_vistas", 0)
+        set(v) = p.edit().putLong("novidades_vistas", v).apply()
+
+    /** Todas as preferências (para o backup). Tokens ficam em outro lugar e não entram. */
+    fun exportar(): org.json.JSONObject {
+        val o = org.json.JSONObject()
+        p.all.forEach { (k, v) ->
+            when (v) {
+                is Set<*> -> o.put(k, org.json.JSONObject().put("set", org.json.JSONArray(v.map { it.toString() })))
+                is Long -> o.put(k, org.json.JSONObject().put("long", v))
+                is Float -> o.put(k, org.json.JSONObject().put("float", v.toDouble()))
+                null -> {}
+                else -> o.put(k, v)
+            }
+        }
+        return o
+    }
+
+    fun importar(o: org.json.JSONObject) {
+        val e = p.edit()
+        o.keys().forEach { k ->
+            when (val v = o.get(k)) {
+                is org.json.JSONObject -> when {
+                    v.has("set") -> e.putStringSet(k, v.getJSONArray("set").let { a -> (0 until a.length()).map(a::getString).toSet() })
+                    v.has("long") -> e.putLong(k, v.getLong("long"))
+                    v.has("float") -> e.putFloat(k, v.getDouble("float").toFloat())
+                }
+                is Boolean -> e.putBoolean(k, v)
+                is Int -> e.putInt(k, v)
+                is Long -> e.putLong(k, v)
+                is String -> e.putString(k, v)
+                else -> {}
+            }
+        }
+        e.apply()
+    }
 }
