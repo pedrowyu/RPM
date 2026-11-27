@@ -18,26 +18,42 @@ class AppDetector(private val context: Context) {
 
     data class Foreground(val packageName: String, val label: String)
 
+    // Estado entre leituras: só olha os eventos novos desde a última vez.
+    private var desde = 0L
+    private var atual: String? = null
+
+    /** Pacotes que aparecem "na frente" sem serem um app de verdade (cortina, teclado, permissões…). */
+    private val ignorados: Set<String> by lazy {
+        val teclados = runCatching {
+            (context.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+                .enabledInputMethodList.map { it.packageName }
+        }.getOrDefault(emptyList())
+        setOf(
+            "android", "com.android.systemui", "com.android.permissioncontroller",
+            "com.google.android.permissioncontroller", "com.android.packageinstaller",
+            "com.google.android.packageinstaller", "com.android.intentresolver",
+            "com.miui.securitycenter", "com.samsung.android.app.aodservice",
+        ) + teclados
+    }
+
     /**
-     * Pacote em primeiro plano agora, ou null. Ignora o próprio RPM, a tela inicial e a
-     * tela apagada. Olha as últimas horas (antes eram só 10 s, e o app "esquecia" quem
-     * estava aberto quando a pessoa ficava parada na mesma tela).
+     * App em primeiro plano agora, ou null (RPM, tela inicial). Com a tela apagada, ou
+     * quando só a cortina/teclado aparece, continua valendo o último app de verdade.
      */
     fun current(): Foreground? {
-        val power = context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
-        if (!power.isInteractive) return null
-
         val now = System.currentTimeMillis()
-        val events = usm.queryEvents(now - 6 * 60 * 60 * 1000L, now)
+        val inicio = if (desde == 0L) now - 6 * 60 * 60 * 1000L else desde - 2_000
+        val events = usm.queryEvents(inicio, now)
         val event = android.app.usage.UsageEvents.Event()
-        var lastPkg: String? = null
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
             if (event.eventType == android.app.usage.UsageEvents.Event.MOVE_TO_FOREGROUND) {
-                lastPkg = event.packageName
+                val pkg = event.packageName
+                if (pkg !in ignorados) atual = pkg
             }
         }
-        val pkg = lastPkg ?: return null
+        desde = now
+        val pkg = atual ?: return null
         if (pkg == context.packageName || isLauncher(pkg)) return null
         val label = runCatching {
             pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
@@ -68,11 +84,13 @@ class AppDetector(private val context: Context) {
         ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
     }.getOrNull()
 
-    private fun isLauncher(pkg: String): Boolean {
+    private val telasIniciais: Set<String> by lazy {
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-        val def = pm.resolveActivity(intent, 0)?.activityInfo?.packageName
-        return pkg == def || pkg.contains("launcher")
+        pm.queryIntentActivities(intent, 0).map { it.activityInfo.packageName }.toSet()
     }
+
+    private fun isLauncher(pkg: String): Boolean =
+        pkg in telasIniciais || pkg.contains("launcher") || pkg == "com.miui.home"
 
     companion object {
         fun hasPermission(context: Context): Boolean {

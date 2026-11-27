@@ -1,5 +1,22 @@
 [
   {
+    "versao": "2.4",
+    "itens": [
+      "Detecção automática bem mais rápida: o status aparece na hora em que você abre o app, e o ícone entra logo depois.",
+      "A detecção não se confunde mais com a cortina de notificações, o teclado e a tela de bloqueio.",
+      "O status não some mais com a tela apagada.",
+      "Novo aviso para liberar a bateria, para o Android não derrubar o RPM em segundo plano.",
+      "Se você tirar o RPM dos recentes, o status volta sozinho."
+    ],
+    "itens_en": [
+      "Much faster auto detection: your status shows as soon as you open the app, and the icon follows right after.",
+      "Detection no longer gets confused by the notification shade, keyboard or lock screen.",
+      "Your status no longer disappears with the screen off.",
+      "New prompt to allow battery use, so Android doesn't kill RPM in the background.",
+      "If you swipe RPM away from recents, your status comes back on its own."
+    ]
+  },
+  {
     "versao": "2.3",
     "itens": [
       "Custom RPC reorganizado: cada parte abre e fecha, e as opções mostram uma prévia de como fica.",

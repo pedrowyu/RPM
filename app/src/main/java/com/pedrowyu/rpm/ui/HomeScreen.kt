@@ -1,5 +1,7 @@
 package com.pedrowyu.rpm.ui
 
+import androidx.compose.material.icons.rounded.BatteryAlert
+
 import com.pedrowyu.rpm.data.Atualizacao
 
 import androidx.compose.ui.graphics.Brush
@@ -162,6 +164,37 @@ private fun FuncoesGrid(user: DiscordUser?, go: (Route) -> Unit) {
                         }, Modifier.weight(1f))
                         GhostButton("Novidades", { go(Route.Novidades) }, Modifier.weight(1f))
                     }
+                }
+            }
+            // Sem liberar a bateria, o Android derruba o status com o app em segundo plano.
+            var bateriaLivre by remember { mutableStateOf(bateriaSemRestricao(context)) }
+            val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
+            DisposableEffect(lifecycle) {
+                val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+                    if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) bateriaLivre = bateriaSemRestricao(context)
+                }
+                lifecycle.lifecycle.addObserver(obs)
+                onDispose { lifecycle.lifecycle.removeObserver(obs) }
+            }
+            if (!bateriaLivre) {
+                Column(
+                    Modifier.fillMaxWidth().glass(22.dp).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.BatteryAlert, null, tint = RpmColors.Gold)
+                        Spacer(Modifier.width(10.dp))
+                        Text("Evite que o status caia", fontWeight = FontWeight.Bold)
+                    }
+                    Text(
+                        "O Android desliga apps em segundo plano para economizar bateria. Libere o RPM para o status não sumir com a tela apagada ou o app fechado.",
+                        style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted,
+                    )
+                    GradientButton("Liberar bateria", { pedirBateria(context) }, Modifier.fillMaxWidth())
+                    Text(
+                        "Xiaomi, Redmi e POCO: em Ajustes > Apps > RPM, ative também \"Início automático\" e deixe a bateria em \"Sem restrições\".",
+                        style = MaterialTheme.typography.labelSmall, color = RpmColors.Muted,
+                    )
                 }
             }
             SectionLabel("Funções")
@@ -376,5 +409,21 @@ private fun SettingsScreen(user: DiscordUser?, onLogout: () -> Unit, onNovidades
             )
             Spacer(Modifier.height(16.dp))
         }
+    }
+}
+
+private fun bateriaSemRestricao(context: android.content.Context): Boolean =
+    (context.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager)
+        .isIgnoringBatteryOptimizations(context.packageName)
+
+@android.annotation.SuppressLint("BatteryLife")
+private fun pedirBateria(context: android.content.Context) {
+    val pedido = android.content.Intent(
+        android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+        android.net.Uri.parse("package:${context.packageName}"),
+    )
+    runCatching { context.startActivity(pedido) }.onFailure {
+        // Alguns celulares não têm a janela direta: abre a lista de otimização de bateria.
+        runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
     }
 }
