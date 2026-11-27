@@ -32,6 +32,7 @@ fun AutoScreen(onBack: () -> Unit) {
     val detected by PresenceService.detected.collectAsState()
     val status by PresenceService.status.collectAsState()
     val imageError by PresenceService.imageError.collectAsState()
+    val diag by PresenceService.autoDiag.collectAsState()
 
     // Reavalia a permissão ao voltar das Configurações do Android.
     var showPicker by remember { mutableStateOf(false) }
@@ -89,6 +90,16 @@ fun AutoScreen(onBack: () -> Unit) {
                         GradientButton("Ligar detecção", { PresenceService.startAuto(context) }, Modifier.fillMaxWidth(), icon = Icons.Rounded.PlayArrow)
                     } else {
                         GhostButton("Desligar", { PresenceService.stop(context) }, Modifier.fillMaxWidth(), icon = Icons.Rounded.Close)
+                    }
+                }
+
+                if (auto && diag.isNotEmpty()) {
+                    SectionCard("Diagnóstico") {
+                        diag.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted) }
+                        Text(
+                            "Abra o app que você quer mostrar, volte aqui e tire um print desta parte.",
+                            style = MaterialTheme.typography.labelSmall, color = RpmColors.Gold,
+                        )
                     }
                 }
 

@@ -22,6 +22,12 @@ class AppDetector(private val context: Context) {
     private var desde = 0L
     private var atual: String? = null
 
+    /** Para o diagnóstico: último pacote que o Android informou (mesmo os ignorados) e quantos eventos vieram. */
+    var bruto: String? = null
+        private set
+    var eventosLidos: Int = 0
+        private set
+
     /** Pacotes que aparecem "na frente" sem serem um app de verdade (cortina, teclado, permissões…). */
     private val ignorados: Set<String> by lazy {
         val teclados = runCatching {
@@ -45,13 +51,17 @@ class AppDetector(private val context: Context) {
         val inicio = if (desde == 0L) now - 6 * 60 * 60 * 1000L else desde - 2_000
         val events = usm.queryEvents(inicio, now)
         val event = android.app.usage.UsageEvents.Event()
+        var n = 0
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
+            n++
             if (event.eventType == android.app.usage.UsageEvents.Event.MOVE_TO_FOREGROUND) {
                 val pkg = event.packageName
+                bruto = pkg
                 if (pkg !in ignorados) atual = pkg
             }
         }
+        eventosLidos = n
         desde = now
         val pkg = atual ?: return null
         if (pkg == context.packageName || isLauncher(pkg)) return null
