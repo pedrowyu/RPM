@@ -1,5 +1,14 @@
 [
   {
+    "versao": "2.5",
+    "itens": [
+      "Diagnóstico na tela de Detecção automática, para achar por que um app não aparece."
+    ],
+    "itens_en": [
+      "Diagnostics on the Auto detection screen, to find out why an app doesn't show up."
+    ]
+  },
+  {
     "versao": "2.4",
     "itens": [
       "Detecção automática bem mais rápida: o status aparece na hora em que você abre o app, e o ícone entra logo depois.",

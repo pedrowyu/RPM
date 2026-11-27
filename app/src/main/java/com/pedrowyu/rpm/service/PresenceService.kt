@@ -51,6 +51,10 @@ class PresenceService : Service() {
         val online: StateFlow<Boolean> = _online
         private val _auto = MutableStateFlow(false)
         val auto: StateFlow<Boolean> = _auto
+        /** Passo a passo da detecção automática, mostrado na tela dela. */
+        private val _autoDiag = MutableStateFlow<List<String>>(emptyList())
+        val autoDiag: StateFlow<List<String>> = _autoDiag
+
         private val _detected = MutableStateFlow<String?>(null)
         val detected: StateFlow<String?> = _detected
         private val _media = MutableStateFlow(false)
@@ -188,13 +192,37 @@ class PresenceService : Service() {
             var last: String? = null
             var appId: String? = null
             val icones = mutableMapOf<String, String?>()   // pacote -> imagem pronta (null = não achou)
+            // Para o diagnóstico (a pessoa volta para o RPM para ver, então guarda o que veio antes).
+            var ultimoVisto = "nenhum ainda"
+            var ultimoEnvio = "nada ainda"
+            val hora = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault())
             var iconeJob: Job? = null
             while (isActive) {
-                val fg = runCatching { detector.current() }.getOrNull()
+                val leitura = runCatching { detector.current() }
+                val fg = leitura.getOrNull()
                 // Lista vazia = qualquer app; com itens, só os escolhidos.
                 val allowed = prefs.selectedApps
                 val app = fg?.takeIf { allowed.isEmpty() || it.packageName in allowed }
                 val chave = app?.packageName
+                if (fg != null) {
+                    val naLista = allowed.isEmpty() || fg.packageName in allowed
+                    ultimoVisto = "${fg.label} (${fg.packageName}) · " + if (naLista) "na lista" else "fora da lista"
+                }
+                if (chave != last) {
+                    ultimoEnvio = (app?.label ?: "status limpo") + " às " + hora.format(java.util.Date())
+                }
+                _autoDiag.value = listOf(
+                    "Último app visto (antes de voltar ao RPM): $ultimoVisto",
+                    "Último envio ao Discord: $ultimoEnvio",
+                    "Conexão com o Discord: " + if (_online.value) "ok" else "desconectado (${_status.value})",
+                    "Permissão de uso: " + if (AppDetector.hasPermission(this@PresenceService)) "ok" else "FALTANDO",
+                    "Eventos lidos agora: ${detector.eventosLidos}" + (leitura.exceptionOrNull()?.let { " · erro: ${it.message}" } ?: ""),
+                    "Android diz que está aberto: ${detector.bruto ?: "nada ainda"}",
+                    "App considerado: " + (fg?.let { "${it.label} (${it.packageName})" } ?: "nenhum (tela inicial, RPM ou sistema)"),
+                    "Sua lista: " + if (allowed.isEmpty()) "vazia (vale qualquer app)" else
+                        "${allowed.size} app(s) · ${if (fg != null && fg.packageName in allowed) "este está na lista" else "este NÃO está na lista"}",
+                    "Mandado ao Discord: " + (app?.label ?: "nada"),
+                )
                 if (chave != last) {
                     last = chave
                     _detected.value = app?.label
