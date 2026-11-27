@@ -74,6 +74,7 @@ class PresenceService : Service() {
                 .putExtra("details", a.details)
                 .putExtra("state", a.state)
                 .putExtra("start", a.startTimestamp ?: -1L)
+                .putExtra("end", a.endTimestamp ?: -1L)
                 .putExtra("largeImage", a.largeImage)
                 .putExtra("largeText", a.largeText)
                 .putExtra("smallImage", a.smallImage)
@@ -117,7 +118,10 @@ class PresenceService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startInForeground()
+        if (!startInForeground()) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
 
         val token = TokenStore(this).get()
         if (token == null) {
@@ -508,10 +512,11 @@ class PresenceService : Service() {
         super.onDestroy()
     }
 
-    private fun startInForeground() {
+    /** false se o Android não deixar (ex.: ligado de fundo); aí o serviço para sem travar o app. */
+    private fun startInForeground(): Boolean = runCatching {
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
         ServiceCompat.startForeground(this, NOTIF_ID, buildNotification(_status.value), type)
-    }
+    }.isSuccess
 
     private fun updateNotification(text: String) {
         getSystemService(NotificationManager::class.java).notify(NOTIF_ID, buildNotification(text))
@@ -543,6 +548,7 @@ class PresenceService : Service() {
             details = getStringExtra("details"),
             state = getStringExtra("state"),
             startTimestamp = getLongExtra("start", -1L).takeIf { it > 0 },
+            endTimestamp = getLongExtra("end", -1L).takeIf { it > 0 },
             largeImage = getStringExtra("largeImage"),
             largeText = getStringExtra("largeText"),
             smallImage = getStringExtra("smallImage"),

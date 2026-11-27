@@ -1,0 +1,58 @@
+[
+  {
+    "versao": "2.3",
+    "itens": [
+      "Custom RPC reorganizado: cada parte abre e fecha, e as opções mostram uma prévia de como fica.",
+      "Salve seus próprios status com nome e troque com um toque.",
+      "Escolha PlayStation ou Xbox no Custom para aparecer \"Jogando no …\".",
+      "Busca e favoritos nos Presets: ache o jogo digitando e fixe os seus no topo.",
+      "Bloco nas configurações rápidas do Android para ligar e desligar o status.",
+      "Aviso de versão nova dentro do app e esta tela de novidades.",
+      "Backup: exporte e importe seus status salvos, favoritos e ajustes."
+    ],
+    "itens_en": [
+      "Custom RPC reorganized: each part opens and closes, and options show a preview of how it looks.",
+      "Save your own statuses with a name and switch with one tap.",
+      "Pick PlayStation or Xbox in Custom to show \"Playing on …\".",
+      "Search and favorites in Presets: find a game by typing and pin yours to the top.",
+      "Android Quick Settings tile to turn your status on and off.",
+      "New version notice inside the app and this news screen.",
+      "Backup: export and import your saved statuses, favorites and settings."
+    ]
+  },
+  {
+    "versao": "2.2",
+    "itens": [
+      "Custom RPC com até 2 botões clicáveis.",
+      "Controle de tempo no Custom: sem tempo, desde agora, já faz um tempo, contagem regressiva e barra de progresso."
+    ],
+    "itens_en": [
+      "Custom RPC with up to 2 clickable buttons.",
+      "Time control in Custom: no time, from now, started a while ago, countdown and progress bar."
+    ]
+  },
+  {
+    "versao": "2.0.1",
+    "itens": [
+      "Imagem por arquivo no Custom volta a funcionar.",
+      "Capa oficial do Valorant nos Presets."
+    ],
+    "itens_en": [
+      "File images in Custom work again.",
+      "Official Valorant cover in Presets."
+    ]
+  },
+  {
+    "versao": "2.0",
+    "itens": [
+      "App em inglês (Ajustes > Idioma).",
+      "Login só pelo site do Discord ou por token.",
+      "GTA 6 nos Presets de PlayStation e Xbox."
+    ],
+    "itens_en": [
+      "App in English (Settings > Language).",
+      "Sign in only through Discord's site or with a token.",
+      "GTA 6 in PlayStation and Xbox Presets."
+    ]
+  }
+]

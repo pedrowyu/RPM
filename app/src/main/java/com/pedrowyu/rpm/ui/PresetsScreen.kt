@@ -1,5 +1,11 @@
 package com.pedrowyu.rpm.ui
 
+import androidx.compose.runtime.saveable.rememberSaveable
+
+import androidx.compose.material.icons.rounded.StarBorder
+
+import androidx.compose.material.icons.rounded.Star
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -59,6 +65,12 @@ fun PresetsScreen(title: String, groups: List<PresetGroup>, onBack: () -> Unit) 
     var erroImagem by remember { mutableStateOf<String?>(null) }
     var editando by remember { mutableStateOf<Preset?>(null) }
     var versao by remember { mutableIntStateOf(0) }
+    var busca by rememberSaveable { mutableStateOf("") }
+    var favoritos by remember { mutableStateOf(prefs.favoritos) }
+    fun alternaFavorito(chave: String) {
+        favoritos = if (chave in favoritos) favoritos - chave else favoritos + chave
+        prefs.favoritos = favoritos
+    }
 
     /** Ativa na hora só com o nome; capa e botões entram em seguida. */
     fun ativar(preset: Preset, plataforma: String) {
@@ -146,16 +158,66 @@ fun PresetsScreen(title: String, groups: List<PresetGroup>, onBack: () -> Unit) 
                 Text("Capa: $it", color = RpmColors.Danger, style = MaterialTheme.typography.bodySmall)
             }
 
-            groups.forEach { group ->
+            RpmTextField(
+                busca, { busca = it }, "Buscar jogo",
+                trailing = {
+                    if (busca.isNotEmpty()) IconButton(onClick = { busca = "" }) { Icon(Icons.Rounded.Close, "Limpar", tint = RpmColors.Muted) }
+                },
+            )
+
+            // Normaliza para achar "pokemon" em "Pokémon" e "gta" em "Grand Theft Auto".
+            fun norm(x: String) = java.text.Normalizer.normalize(x.lowercase(), java.text.Normalizer.Form.NFD)
+                .replace(Regex("\\p{M}+"), "")
+            val termo = norm(busca.trim())
+            fun combina(p: Preset): Boolean {
+                if (termo.isEmpty()) return true
+                val n = norm(p.name)
+                val sigla = p.name.split(Regex("[^A-Za-z0-9]+")).filter { it.isNotEmpty() }.joinToString("") { it.take(1) }.lowercase()
+                return n.contains(termo) || sigla.startsWith(termo)
+            }
+
+            // Favoritos primeiro, guardados como "Plataforma/Nome".
+            val favs = groups.flatMap { g -> g.presets.filter { "${g.title}/${it.name}" in favoritos && combina(it) }.map { g.title to it } }
+            val grupos = groups.map { g -> g.title to g.presets.filter(::combina) }.filter { it.second.isNotEmpty() }
+
+            if (favs.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SectionLabel(group.title)
-                    group.presets.forEach { preset ->
-                        key(group.title, preset.name, versao) {
+                    SectionLabel("Favoritos")
+                    favs.forEach { (plat, preset) ->
+                        key("fav", plat, preset.name, versao) {
                             PresetRow(
                                 preset = preset,
-                                isActive = active == "${group.title}/${preset.name}",
+                                subtitulo = plat,
+                                isActive = active == "$plat/${preset.name}",
                                 custom = prefs.presetImage(preset.name),
-                                onClick = { ativar(preset, group.title) },
+                                favorito = true,
+                                onFavorito = { alternaFavorito("$plat/${preset.name}") },
+                                onClick = { ativar(preset, plat) },
+                                onTrocarImagem = { editando = preset },
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (grupos.isEmpty()) {
+                Text("Nenhum jogo encontrado.", color = RpmColors.Muted)
+            }
+
+            grupos.forEach { (titulo, presets) ->
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SectionLabel(titulo)
+                    presets.forEach { preset ->
+                        val chave = "$titulo/${preset.name}"
+                        key(titulo, preset.name, versao) {
+                            PresetRow(
+                                preset = preset,
+                                subtitulo = null,
+                                isActive = active == chave,
+                                custom = prefs.presetImage(preset.name),
+                                favorito = chave in favoritos,
+                                onFavorito = { alternaFavorito(chave) },
+                                onClick = { ativar(preset, titulo) },
                                 onTrocarImagem = { editando = preset },
                             )
                         }
@@ -170,8 +232,11 @@ fun PresetsScreen(title: String, groups: List<PresetGroup>, onBack: () -> Unit) 
 @Composable
 private fun PresetRow(
     preset: Preset,
+    subtitulo: String?,
     isActive: Boolean,
     custom: String?,
+    favorito: Boolean,
+    onFavorito: () -> Unit,
     onClick: () -> Unit,
     onTrocarImagem: () -> Unit,
 ) {
@@ -218,9 +283,16 @@ private fun PresetRow(
         Column(Modifier.weight(1f)) {
             Text(preset.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                capa?.fonte?.let { "Jogando · $it" } ?: "Jogando",
+                subtitulo ?: capa?.fonte?.let { "Jogando · $it" } ?: "Jogando",
                 style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        IconButton(onClick = onFavorito) {
+            Icon(
+                if (favorito) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                if (favorito) "Tirar dos favoritos" else "Favoritar",
+                tint = if (favorito) RpmColors.Gold else RpmColors.Muted,
             )
         }
         if (isActive) {

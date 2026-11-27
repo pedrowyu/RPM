@@ -52,7 +52,8 @@ jobs:
           ATUAL=$(grep -oP '"versao":"\K[^"]+' site/versao.json 2>/dev/null || true)
           if [ "$V" = "$ATUAL" ] && [ -f site/RPM.apk ]; then echo "Site já está na versão $V"; exit 0; fi
           cp RPM.apk site/RPM.apk
-          printf '{"versao":"%s"}\n' "$V" > site/versao.json
+          C=$(grep -oP 'versionCode = \K[0-9]+' app/build.gradle.kts)
+          printf '{"versao":"%s","codigo":%s}\n' "$V" "$C" > site/versao.json
           sed -i "s#<span class=\"num-versao\">[^<]*</span>#<span class=\"num-versao\">$V</span>#" site/index.html
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

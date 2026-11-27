@@ -1,5 +1,9 @@
 package com.pedrowyu.rpm.ui
 
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+
+import androidx.compose.ui.graphics.graphicsLayer
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -243,7 +247,10 @@ fun WarningCard(text: String) {
 
 private val TYPE_HEADER = mapOf(0 to "JOGANDO", 2 to "OUVINDO", 3 to "ASSISTINDO", 5 to "COMPETINDO EM")
 
-/** Imita o card de perfil do Discord com a atividade, com o tempo correndo ao vivo. */
+/**
+ * Imita o card de perfil do Discord com a atividade, com o tempo correndo ao vivo.
+ * [inicio]/[fim] (ms) mostram decorrido, restante ou barra de progresso como no Discord.
+ */
 @Composable
 fun ActivityPreviewCard(
     user: DiscordUser?,
@@ -252,8 +259,13 @@ fun ActivityPreviewCard(
     details: String,
     state: String,
     showTime: Boolean,
+    cabecalho: String? = null,
+    imagem: String? = null,
+    inicio: Long? = null,
+    fim: Long? = null,
+    botoes: List<String> = emptyList(),
 ) {
-    val start = remember { System.currentTimeMillis() }
+    val aberto = remember { System.currentTimeMillis() }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(showTime) {
         while (showTime) {
@@ -261,7 +273,8 @@ fun ActivityPreviewCard(
             delay(1_000)
         }
     }
-    val shape = RoundedCornerShape(24.dp)
+    val ini = if (showTime) (inicio ?: if (fim == null) aberto else null) else null
+    val fimEf = if (showTime) fim else null
 
     Column(Modifier.fillMaxWidth().glass(24.dp)) {
         Box(Modifier.fillMaxWidth().height(96.dp)) {
@@ -285,7 +298,7 @@ fun ActivityPreviewCard(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(RpmColors.GlassStrong).padding(14.dp),
             ) {
                 Text(
-                    TYPE_HEADER[type] ?: "JOGANDO",
+                    cabecalho ?: TYPE_HEADER[type] ?: "JOGANDO",
                     style = MaterialTheme.typography.labelSmall,
                     color = RpmColors.Muted,
                     fontWeight = FontWeight.Bold,
@@ -297,29 +310,140 @@ fun ActivityPreviewCard(
                         Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)).background(RpmColors.Brand),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            name.trim().firstOrNull()?.uppercase() ?: "R",
-                            color = RpmColors.OnGold,
-                            fontWeight = FontWeight.Black,
-                            fontSize = 26.sp,
-                        )
+                        if (imagem != null) {
+                            coil.compose.AsyncImage(
+                                model = imagem, contentDescription = null,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            )
+                        } else {
+                            Text(
+                                name.trim().firstOrNull()?.uppercase() ?: "R",
+                                color = RpmColors.OnGold,
+                                fontWeight = FontWeight.Black,
+                                fontSize = 26.sp,
+                            )
+                        }
                     }
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text(name.ifBlank { "App" }, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (details.isNotBlank()) PreviewLine(details)
                         if (state.isNotBlank()) PreviewLine(state)
-                        if (showTime) {
-                            Text(
-                                "${elapsed(now - start)} decorrido",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = RpmColors.Online,
-                                fontWeight = FontWeight.SemiBold,
-                            )
+                        when {
+                            ini != null && fimEf == null -> TempoVerde("${elapsed(now - ini)} decorrido")
+                            ini == null && fimEf != null -> TempoVerde("${elapsed((fimEf - now).coerceAtLeast(0))} restante")
+                            else -> {}
                         }
                     }
                 }
+                if (ini != null && fimEf != null) {
+                    val total = (fimEf - ini).coerceAtLeast(1)
+                    val pos = (now - ini).coerceIn(0, total)
+                    Spacer(Modifier.height(12.dp))
+                    Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(4.dp)).background(RpmColors.Outline)) {
+                        Box(Modifier.fillMaxWidth(pos.toFloat() / total).fillMaxHeight().background(RpmColors.Text))
+                    }
+                    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(elapsed(pos), style = MaterialTheme.typography.labelSmall, color = RpmColors.Muted)
+                        Text(elapsed(total), style = MaterialTheme.typography.labelSmall, color = RpmColors.Muted)
+                    }
+                }
+                botoes.forEach { b ->
+                    Spacer(Modifier.height(8.dp))
+                    Box(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(RpmColors.Outline).padding(vertical = 9.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Text(b, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall) }
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun TempoVerde(t: String) {
+    Text(t, style = MaterialTheme.typography.bodySmall, color = RpmColors.Online, fontWeight = FontWeight.SemiBold)
+}
+
+/**
+ * Seção que abre e fecha: uma cápsula com o nome, um resumo do que está escolhido
+ * e a seta. O conteúdo aparece embaixo quando aberta.
+ */
+@Composable
+fun Expansivel(
+    titulo: String,
+    resumo: String?,
+    aberto: Boolean,
+    onToggle: () -> Unit,
+    icone: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    conteudo: @Composable ColumnScope.() -> Unit,
+) {
+    val giro by androidx.compose.animation.core.animateFloatAsState(if (aberto) 180f else 0f, label = "seta")
+    Column(Modifier.fillMaxWidth().glass(22.dp)) {
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).clickable(onClick = onToggle)
+                .padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icone != null) {
+                Box(
+                    Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(RpmColors.Gold.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(icone, null, tint = RpmColors.Gold, modifier = Modifier.size(19.dp)) }
+                Spacer(Modifier.width(12.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(titulo, fontWeight = FontWeight.SemiBold)
+                if (!resumo.isNullOrBlank() && !aberto) {
+                    Text(resumo, style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Icon(
+                androidx.compose.material.icons.Icons.Rounded.KeyboardArrowDown, null,
+                tint = RpmColors.Muted, modifier = Modifier.graphicsLayer { rotationZ = giro },
+            )
+        }
+        androidx.compose.animation.AnimatedVisibility(aberto) {
+            Column(
+                Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                content = conteudo,
+            )
+        }
+    }
+}
+
+/** Opção de lista com marcação e, à direita, uma prévia pequena do que ela faz. */
+@Composable
+fun OpcaoComPrevia(
+    texto: String,
+    selecionada: Boolean,
+    onClick: () -> Unit,
+    previa: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+            .background(if (selecionada) RpmColors.Gold.copy(alpha = 0.12f) else androidx.compose.ui.graphics.Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(18.dp).clip(CircleShape)
+                .background(if (selecionada) RpmColors.Gold else RpmColors.Outline),
+            contentAlignment = Alignment.Center,
+        ) { if (selecionada) Box(Modifier.size(7.dp).clip(CircleShape).background(RpmColors.OnGold)) }
+        Spacer(Modifier.width(12.dp))
+        Text(
+            texto, Modifier.weight(1f),
+            color = if (selecionada) RpmColors.Gold else RpmColors.Text,
+            fontWeight = if (selecionada) FontWeight.SemiBold else FontWeight.Normal,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        if (previa != null) {
+            Spacer(Modifier.width(8.dp))
+            previa()
         }
     }
 }

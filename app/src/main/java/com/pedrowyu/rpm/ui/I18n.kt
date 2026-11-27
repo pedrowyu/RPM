@@ -59,6 +59,13 @@ object I18n {
         Regex("Falhou em (.+?): (.+)") to "Failed at {1}: {2}",
         Regex("Versão (.+)") to "Version {1}",
         Regex("sem ícone para (.+)") to "no icon for {1}",
+        Regex("Carregado: (.+)") to "Loaded: {1}",
+        Regex("Salvo: (.+)") to "Saved: {1}",
+        Regex("Nova versão (.+) disponível") to "New version {1} available",
+        Regex("Novidades da versão (.+)") to "What's new in version {1}",
+        Regex("Não deu para salvar: (.+)") to "Couldn't save: {1}",
+        Regex("Não deu para restaurar: (.+)") to "Couldn't restore: {1}",
+        Regex("(.+) restante") to "{1} left",
     )
 
     private val EN = mapOf(
@@ -143,6 +150,32 @@ object I18n {
             "Up to 2 buttons with links. They show for people viewing your profile, not for you.",
         "Botão 1: texto" to "Button 1: text", "Botão 1: link" to "Button 1: link",
         "Botão 2: texto" to "Button 2: text", "Botão 2: link" to "Button 2: link",
+
+        // 2.3: custom reorganizado
+        "Meus status" to "My statuses", "Nenhum salvo ainda" to "None saved yet",
+        "Monte um status e toque em \"Salvar este status\". Depois é só tocar nele para carregar." to
+            "Build a status and tap \"Save this status\". Then just tap it to load.",
+        "Salvar este status" to "Save this status", "Salvar status" to "Save status",
+        "Nome (ex.: Estudando)" to "Name (e.g. Studying)",
+        "Grande e pequena prontas" to "Large and small ready", "Imagem grande pronta" to "Large image ready",
+        "Imagem pequena pronta" to "Small image ready", "Sem imagem" to "No image", "Remover imagem" to "Remove image",
+        "Plataforma" to "Platform", "Nenhuma" to "None",
+        "Com PlayStation ou Xbox, o Discord mostra \"Jogando no …\" com a logo do console." to
+            "With PlayStation or Xbox, Discord shows \"Playing on …\" with the console logo.",
+        "JOGANDO NO PLAYSTATION" to "PLAYING ON PLAYSTATION", "JOGANDO NO XBOX" to "PLAYING ON XBOX",
+        "Sem botões" to "No buttons",
+        "0:12 decorrido" to "0:12 elapsed", "1:00:00 decorrido" to "1:00:00 elapsed", "29:48 restante" to "29:48 left",
+        // presets: busca e favoritos
+        "Buscar jogo" to "Search game", "Favoritos" to "Favorites", "Nenhum jogo encontrado." to "No game found.",
+        // atualizações e backup
+        "Atualizações" to "Updates", "Novidades" to "What's new", "Verificar" to "Check", "Verificando…" to "Checking…",
+        "Você está na versão mais nova." to "You're on the latest version.", "Baixar" to "Download",
+        "Baixe e instale por cima. Suas configurações continuam." to "Download and install over it. Your settings stay.",
+        "Legal!" to "Nice!", "Backup" to "Backup", "Exportar" to "Export", "Importar" to "Import",
+        "Leve seus status salvos, favoritos e ajustes para outro celular. O login não vai junto." to
+            "Take your saved statuses, favorites and settings to another phone. Your login doesn't go along.",
+        "Backup salvo." to "Backup saved.", "Backup restaurado." to "Backup restored.",
+        "Não deu para carregar as novidades. Confira sua internet." to "Couldn't load the news. Check your internet.",
 
         // presets
         "Toque para ativar. Toque na capa para trocar a imagem. PlayStation e Xbox aparecem com a logo do próprio Discord." to
