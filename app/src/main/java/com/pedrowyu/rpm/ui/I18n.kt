@@ -165,6 +165,11 @@ object I18n {
         "JOGANDO NO PLAYSTATION" to "PLAYING ON PLAYSTATION", "JOGANDO NO XBOX" to "PLAYING ON XBOX",
         "Sem botões" to "No buttons",
         "0:12 decorrido" to "0:12 elapsed", "1:00:00 decorrido" to "1:00:00 elapsed", "29:48 restante" to "29:48 left",
+        "Evite que o status caia" to "Keep your status from dropping", "Liberar bateria" to "Allow battery use",
+        "O Android desliga apps em segundo plano para economizar bateria. Libere o RPM para o status não sumir com a tela apagada ou o app fechado." to
+            "Android stops background apps to save battery. Allow RPM so your status doesn't vanish with the screen off or the app closed.",
+        "Xiaomi, Redmi e POCO: em Ajustes > Apps > RPM, ative também \"Início automático\" e deixe a bateria em \"Sem restrições\"." to
+            "Xiaomi, Redmi and POCO: in Settings > Apps > RPM, also turn on \"Autostart\" and set battery to \"No restrictions\".",
         // presets: busca e favoritos
         "Buscar jogo" to "Search game", "Favoritos" to "Favorites", "Nenhum jogo encontrado." to "No game found.",
         // atualizações e backup

@@ -106,18 +106,31 @@ class PresenceService : Service() {
         }
 
         fun stop(context: Context) {
+            paradoPeloUsuario = true
             context.stopService(Intent(context, PresenceService::class.java))
         }
+
+        /** Parado pelo botão "Parar" (aí não volta sozinho). */
+        @Volatile private var paradoPeloUsuario = false
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var gateway: DiscordGateway? = null
     private var autoJob: Job? = null
     private var fatal = false
+    private var ultimoIntent: Intent? = null
+
+    // Mantém o processador acordado para a conexão com o Discord não cair com a tela apagada.
+    private val wakeLock by lazy {
+        (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager)
+            .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "RPM:presenca")
+            .apply { setReferenceCounted(false) }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        paradoPeloUsuario = false
         if (!startInForeground()) {
             stopSelf()
             return START_NOT_STICKY
@@ -132,6 +145,10 @@ class PresenceService : Service() {
         }
 
         _running.value = true
+        // Sem intent = o Android reiniciou o serviço; usa o último pedido.
+        val intent = intent?.takeIf { it.extras != null } ?: ultimoIntent
+        if (intent != null) ultimoIntent = Intent(intent)
+        runCatching { if (!wakeLock.isHeld) wakeLock.acquire() }
         val gw = gateway ?: DiscordGateway(
             token = token,
             scope = scope,
@@ -170,56 +187,61 @@ class PresenceService : Service() {
         autoJob = scope.launch {
             var last: String? = null
             var appId: String? = null
-            var iconAsset: String? = null
+            val icones = mutableMapOf<String, String?>()   // pacote -> imagem pronta (null = não achou)
+            var iconeJob: Job? = null
             while (isActive) {
                 val fg = runCatching { detector.current() }.getOrNull()
                 // Lista vazia = qualquer app; com itens, só os escolhidos.
                 val allowed = prefs.selectedApps
-                val label = fg?.takeIf { allowed.isEmpty() || it.packageName in allowed }?.label
-                if (label != last) {
-                    last = label
-                    _detected.value = label
-                    if (label != null && fg != null) {
-                        // Usa o ícone do próprio app como imagem da presença.
-                        val anterior = iconAsset
-                        // Ícone por link primeiro (funciona para qualquer pessoa): catálogo de jogos
-                        // do Discord, depois a Play Store. A imagem do próprio celular fica por
-                        // último, porque só o dono do aplicativo do RPM consegue hospedá-la.
-                        iconAsset = if (token != null) try {
-                            if (appId == null) appId = DiscordApi.ensureAppId(token, prefs.appId).also { prefs.appId = it }
-                            val link = DiscordCatalog.icone(this@PresenceService, listOf(label), 1024)
-                                ?: GameArt.playIcon(fg.packageName)?.let { "$it=s512" }
-                            val ref = link?.let { runCatching { DiscordApi.externalAsset(token, appId!!, it) }.getOrNull() }
-                                ?: detector.iconPng(fg.packageName)?.let { png ->
-                                    runCatching { DiscordApi.imageRef(token, appId!!, png) }.getOrNull()
-                                }
-                            _imageError.value = if (ref == null) "sem ícone para $label" else null
-                            ref
-                        } catch (e: kotlinx.coroutines.CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            _imageError.value = e.message?.take(120)
-                            null
-                        } else null
-                        if (anterior != null && anterior.all { it.isDigit() }) {
-                            appId?.let { DiscordApi.deleteAppAsset(token!!, it, anterior) }
-                        }
-
-                        gw.setPresence(
-                            RpcActivity(
-                                name = label,
-                                type = 0,
-                                startTimestamp = System.currentTimeMillis(),
-                                largeImage = iconAsset,
-                                largeText = label,
-                                applicationId = if (iconAsset != null) appId else null,
-                            )
-                        )
-                    } else {
+                val app = fg?.takeIf { allowed.isEmpty() || it.packageName in allowed }
+                val chave = app?.packageName
+                if (chave != last) {
+                    last = chave
+                    _detected.value = app?.label
+                    iconeJob?.cancel()
+                    if (app == null) {
                         gw.setPresence(null)
+                    } else {
+                        val inicio = System.currentTimeMillis()
+                        fun presenca(img: String?) = RpcActivity(
+                            name = app.label,
+                            type = 0,
+                            startTimestamp = inicio,
+                            largeImage = img,
+                            largeText = app.label,
+                            applicationId = if (img != null) appId else null,
+                        )
+                        // Mostra na hora só com o nome; o ícone entra assim que estiver pronto.
+                        val pronto = icones[app.packageName]
+                        gw.setPresence(presenca(pronto))
+                        if (token != null && !icones.containsKey(app.packageName)) {
+                            iconeJob = launch {
+                                val ref = try {
+                                    if (appId == null) appId = DiscordApi.ensureAppId(token, prefs.appId).also { prefs.appId = it }
+                                    // Por link primeiro (funciona para qualquer pessoa): catálogo de jogos do
+                                    // Discord e Play Store. A imagem do celular só hospeda para o dono do app.
+                                    val link = DiscordCatalog.icone(this@PresenceService, listOf(app.label), 1024)
+                                        ?: GameArt.playIcon(app.packageName)?.let { "$it=s512" }
+                                    link?.let { runCatching { DiscordApi.externalAsset(token, appId!!, it) }.getOrNull() }
+                                        ?: detector.iconPng(app.packageName)?.let { png ->
+                                            runCatching { DiscordApi.imageRef(token, appId!!, png) }.getOrNull()
+                                        }
+                                } catch (e: kotlinx.coroutines.CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    _imageError.value = e.message?.take(120)
+                                    null
+                                }
+                                icones[app.packageName] = ref
+                                _imageError.value = if (ref == null) "sem ícone para ${app.label}" else null
+                                if (ref != null && last == app.packageName) gw.setPresence(presenca(ref))
+                            }
+                        } else if (appId == null && pronto != null) {
+                            appId = prefs.appId.ifBlank { DiscordApi.DEFAULT_APP_ID }
+                        }
                     }
                 }
-                delay(5_000)
+                delay(3_000)
             }
         }
     }
@@ -496,7 +518,24 @@ class PresenceService : Service() {
         }
     }
 
+    /**
+     * O app foi tirado da tela de recentes. Em alguns celulares (Xiaomi, Samsung…) isso
+     * mata o serviço junto; agenda para ele voltar sozinho com o mesmo status.
+     */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        val pedido = ultimoIntent
+        if (pedido != null && !paradoPeloUsuario) runCatching {
+            val pi = PendingIntent.getForegroundService(
+                this, 7, pedido, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            (getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager)
+                .setAndAllowWhileIdle(android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP, android.os.SystemClock.elapsedRealtime() + 1_500, pi)
+        }
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
+        runCatching { if (wakeLock.isHeld) wakeLock.release() }
         autoJob?.cancel()
         gateway?.close()
         scope.cancel()
