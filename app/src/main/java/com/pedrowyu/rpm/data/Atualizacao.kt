@@ -12,7 +12,7 @@ import java.util.concurrent.TimeUnit
 
 /** Versão nova no site e as novidades de cada versão (site/versao.json e site/novidades.json). */
 object Atualizacao {
-    const val SITE = "https://rpmgg.pedrowylliank.workers.dev"
+    const val SITE = "https://rpmgg.pages.dev"
     const val APK = "$SITE/RPM.apk"
 
     data class Versao(val nome: String, val codigo: Long)
