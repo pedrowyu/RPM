@@ -1,8 +1,7 @@
-# Site do RPM (pasta site/).
-# Cada publicação custa créditos no Netlify: só publica quando algo dentro de site/ muda
-# (na prática, uma vez por versão nova, quando o GitHub copia o APK para cá).
+# O site do RPM agora fica na Cloudflare (wrangler.jsonc). O Netlify só redireciona para lá,
+# e só publica de novo se a pasta netlify/ mudar (cada publicação custa créditos).
 [build]
-  base = "site"
+  base = "netlify"
   publish = "."
-  command = "echo 'site estático'"
+  command = "echo 'redirecionamento'"
   ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- ."
