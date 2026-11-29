@@ -1,0 +1,10 @@
+// Site do RPM na Cloudflare (Workers com arquivos estáticos): publica a pasta site/.
+// O _headers de lá faz o RPM.apk baixar direto.
+{
+  "name": "rpmgg",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./site",
+    "not_found_handling": "404-page"
+  }
+}
