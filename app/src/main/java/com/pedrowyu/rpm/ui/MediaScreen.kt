@@ -146,6 +146,7 @@ fun MediaScreen(title: String, listening: Boolean, onBack: () -> Unit) {
 
                 if (listening) {
                     NomeNaMusica()
+                    AparecerComo()
                 }
                 if (!listening) {
                     AnimeAtual()
@@ -308,4 +309,21 @@ private fun time(ms: Long): String {
     val s = ms / 1000
     val m = s / 60
     return "%d:%02d".format(m, s % 60)
+}
+
+/** Mostrar a música como se fosse em outro app (Spotify, YouTube Music…), com o ícone dele. */
+@Composable
+private fun AparecerComo() {
+    val context = LocalContext.current
+    val prefs = remember { com.pedrowyu.rpm.data.Prefs(context) }
+    var como by remember { mutableStateOf(prefs.musicComo) }
+    SectionCard("Aparecer como") {
+        Text(
+            "Mostra o nome e o ícone do app escolhido no status, mesmo tocando em outro app. A capa da música continua.",
+            style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted,
+        )
+        (listOf("" to "O app de verdade") + com.pedrowyu.rpm.data.COMO_APPS.map { (k, v) -> k to v.first }).forEach { (k, nome) ->
+            OpcaoComPrevia(nome, como == k, { como = k; prefs.musicComo = k })
+        }
+    }
 }

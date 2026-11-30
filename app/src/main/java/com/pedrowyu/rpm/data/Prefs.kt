@@ -72,6 +72,11 @@ class Prefs(context: Context) {
         get() = p.getInt("auto_manter", 10)
         set(v) = p.edit().putInt("auto_manter", v).apply()
 
+    /** Músicas: aparecer como outro app ("" = o app de verdade, ou uma chave de [COMO_APPS]). */
+    var musicComo: String
+        get() = p.getString("music_como", "") ?: ""
+        set(v) = p.edit().putString("music_como", v).apply()
+
     // ---------- 2.3 ----------
 
     /** Status do Custom guardados com nome. */
@@ -128,3 +133,11 @@ class Prefs(context: Context) {
         e.apply()
     }
 }
+
+/** Apps que a música pode "fingir" ser: chave -> (nome, pacote na Play Store para o ícone). */
+val COMO_APPS = linkedMapOf(
+    "spotify" to ("Spotify" to "com.spotify.music"),
+    "ytmusic" to ("YouTube Music" to "com.google.android.apps.youtube.music"),
+    "apple" to ("Apple Music" to "com.apple.android.music"),
+    "deezer" to ("Deezer" to "deezer.android.app"),
+)
