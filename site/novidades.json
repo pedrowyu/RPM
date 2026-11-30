@@ -1,5 +1,16 @@
 [
   {
+    "versao": "2.7",
+    "itens": [
+      "Músicas: nova opção \"Aparecer como\" para mostrar Spotify, YouTube Music, Apple Music ou Deezer no status, com o ícone, mesmo tocando em outro app.",
+      "Site novo: rpmgg.pages.dev (o endereço antigo continua levando para lá)."
+    ],
+    "itens_en": [
+      "Music: new \"Show as\" option to display Spotify, YouTube Music, Apple Music or Deezer on your status, with its icon, even when playing in another app.",
+      "New site: rpmgg.pages.dev (the old address still takes you there)."
+    ]
+  },
+  {
     "versao": "2.6",
     "itens": [
       "Detecção automática: abrir o Discord para ver seu perfil ou voltar ao RPM não apaga mais o status.",

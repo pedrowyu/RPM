@@ -17,6 +17,7 @@ import com.pedrowyu.rpm.MainActivity
 import com.pedrowyu.rpm.R
 import com.pedrowyu.rpm.data.AnimeMatch
 import com.pedrowyu.rpm.data.AppDetector
+import com.pedrowyu.rpm.data.COMO_APPS
 import com.pedrowyu.rpm.data.DiscordApi
 import com.pedrowyu.rpm.data.DiscordCatalog
 import com.pedrowyu.rpm.data.MusicArt
@@ -311,6 +312,7 @@ class PresenceService : Service() {
             var sentStart = 0L
             var artTrack: String? = null
             var artMp: String? = null
+            val comoIcone = mutableMapOf<String, String?>()   // nome do app -> ícone pronto
             var appId: String? = null
             var ytId: String? = null
             var anime: AnimeMatch.Resultado? = null
@@ -409,9 +411,20 @@ class PresenceService : Service() {
                 // viravam um número só e o modo Artista caía sempre em "App".
                 val nameMode = if (listening) prefs.musicNameMode else -1
                 val oficial = prefs.officialAppIcon
+                // "Aparecer como" (ex.: Spotify): troca o nome do app e põe o ícone dele embaixo da capa.
+                val como = if (listening) COMO_APPS[prefs.musicComo] else null
+                if (como != null && token != null && !comoIcone.containsKey(como.first)) {
+                    comoIcone[como.first] = runCatching {
+                        if (appId == null) appId = DiscordApi.ensureAppId(token, prefs.appId).also { prefs.appId = it }
+                        val link = GameArt.playIcon(como.second)?.let { "$it=s256" } ?: return@runCatching null
+                        DiscordApi.externalAsset(token, appId!!, link)
+                    }.getOrNull()
+                }
+                val iconeComo = como?.let { comoIcone[it.first] }
+                val rotulo = como?.first ?: m.appLabel
                 val now = System.currentTimeMillis()
                 val pulou = m.playing && lastKey != null && kotlin.math.abs((now - sentStart) - m.positionMs) > 4_000
-                val key = "${m.trackKey}|${m.playing}|$nameMode|$oficial|$artMp|${anime?.nomeExibido}"
+                val key = "${m.trackKey}|${m.playing}|$nameMode|$oficial|$artMp|${anime?.nomeExibido}|${como?.first}|$iconeComo"
                 if (key != lastKey || pulou) {
                     lastKey = key
                     _detected.value = m.title
@@ -421,7 +434,7 @@ class PresenceService : Service() {
 
                     // Sem o ícone oficial, o nome leva um caractere invisível para o Discord
                     // não trocar pela versão oficial do app (que ignora a nossa capa).
-                    val app = if (oficial) m.appLabel else m.appLabel + "\u200B"
+                    val app = if (oficial && como == null) rotulo else rotulo + "\u200B"
                     val a = anime
                     val (nome, detalhes, estado) = if (a != null) {
                         // "Assistindo Black Clover" · nome do episódio · Tomato
@@ -446,8 +459,10 @@ class PresenceService : Service() {
                             startTimestamp = if (m.playing) start else null,
                             endTimestamp = end,
                             largeImage = artMp,
-                            largeText = a?.nomeExibido ?: m.album ?: m.appLabel,
-                            applicationId = if (artMp != null || ytId != null || a?.anime?.url != null) appId else null,
+                            largeText = a?.nomeExibido ?: m.album ?: rotulo,
+                            smallImage = iconeComo,
+                            smallText = iconeComo?.let { rotulo },
+                            applicationId = if (artMp != null || ytId != null || a?.anime?.url != null || iconeComo != null) appId else null,
                             buttons = ytId?.let { listOf("Assistir no YouTube" to YouTubeThumb.watch(it)) }
                                 ?: a?.anime?.url?.let { listOf("Ver no AniList" to it) }
                                 ?: emptyList(),

@@ -177,6 +177,9 @@ object I18n {
         "Mantém por 10 minutos" to "Keep for 10 minutes", "Mantém por 30 minutos" to "Keep for 30 minutes",
         "Mantém até abrir outro app da lista" to "Keep until another listed app opens",
         "Diagnóstico" to "Diagnostics",
+        "Aparecer como" to "Show as", "O app de verdade" to "The real app",
+        "Mostra o nome e o ícone do app escolhido no status, mesmo tocando em outro app. A capa da música continua." to
+            "Shows the chosen app's name and icon on your status, even when playing in another app. The song cover stays.",
         // presets: busca e favoritos
         "Buscar jogo" to "Search game", "Favoritos" to "Favorites", "Nenhum jogo encontrado." to "No game found.",
         // atualizações e backup
