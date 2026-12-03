@@ -80,8 +80,11 @@ class MediaReader(private val context: Context) {
                 diag = "${c.packageName}: sem metadados"
                 return null
             }
-            val title = md.getString(MediaMetadata.METADATA_KEY_TITLE)
+            val titleSessao = md.getString(MediaMetadata.METADATA_KEY_TITLE)
                 ?: md.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
+            // Alguns apps de filmes/séries (ex.: Seekee) tocam sem mandar o nome: segue com o nome
+            // do app, e o filme/série vem do que a pessoa escreveu em Vídeos.
+            val title = titleSessao ?: if (ehFilmeSerie(c.packageName)) label(c.packageName) else null
             if (title == null) {
                 diag = "${c.packageName}: sem título"
                 return null
@@ -189,8 +192,13 @@ class MediaReader(private val context: Context) {
             "com.android.chrome", "org.mozilla.firefox", "com.opera.browser", "com.brave.browser",
             "com.sec.android.app.sbrowser", "com.microsoft.emmx", "com.plexapp.android",
             "com.funimation.FunimationNow", "com.hidive.hidiveapp",
-            "com.tomatos.appclient", "com.tomatos.clientapp",
+            "com.tomatos.appclient", "com.tomatos.clientapp", "com.enzo.paulo",
         )
+
+        /** Apps de filmes e séries que não mandam o nome do que está passando. */
+        private val FILME_SERIE = setOf("com.enzo.paulo")
+
+        fun ehFilmeSerie(pkg: String): Boolean = pkg in FILME_SERIE
 
         /** Apps de anime: a presença ganha capa e nome do anime pelo AniList. */
         private val ANIME = setOf(

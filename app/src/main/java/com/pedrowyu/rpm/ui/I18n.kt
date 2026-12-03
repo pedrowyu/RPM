@@ -180,6 +180,11 @@ object I18n {
         "Aparecer como" to "Show as", "O app de verdade" to "The real app",
         "Mostra o nome e o ícone do app escolhido no status, mesmo tocando em outro app. A capa da música continua." to
             "Shows the chosen app's name and icon on your status, even when playing in another app. The song cover stays.",
+        "Filme ou série que estou vendo" to "Movie or show I'm watching", "Série" to "Show", "Filme" to "Movie",
+        "Para apps que não mandam o nome do que está passando (como o Seekee). Escreva o nome e, se for série, a temporada e o episódio: aparece a capa e o nome do episódio." to
+            "For apps that don't send what's playing (like Seekee). Type the name and, for a show, the season and episode: the cover and episode name show up.",
+        "Nome da série" to "Show name", "Nome do filme" to "Movie name", "Temporada" to "Season", "Episódio" to "Episode",
+        "+1 episódio" to "+1 episode", "Nada salvo." to "Nothing saved.",
         // presets: busca e favoritos
         "Buscar jogo" to "Search game", "Favoritos" to "Favorites", "Nenhum jogo encontrado." to "No game found.",
         // atualizações e backup
