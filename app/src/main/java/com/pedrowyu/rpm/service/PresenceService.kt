@@ -19,6 +19,7 @@ import com.pedrowyu.rpm.data.AnimeMatch
 import com.pedrowyu.rpm.data.AppDetector
 import com.pedrowyu.rpm.data.COMO_APPS
 import com.pedrowyu.rpm.data.DiscordApi
+import com.pedrowyu.rpm.data.FilmesSeries
 import com.pedrowyu.rpm.data.DiscordCatalog
 import com.pedrowyu.rpm.data.MusicArt
 import com.pedrowyu.rpm.data.GameArt
@@ -316,6 +317,7 @@ class PresenceService : Service() {
             var appId: String? = null
             var ytId: String? = null
             var anime: AnimeMatch.Resultado? = null
+            var filme: FilmesSeries.Resultado? = null
 
             while (isActive) {
                 val m = reader.active(kind)
@@ -332,15 +334,41 @@ class PresenceService : Service() {
                 // Capa / thumbnail: uma vez por faixa. Primeiro o link que o próprio
                 // app fornece; senão a imagem, hospedada pelo CDN do Discord.
                 // Trocar o "anime que estou vendo" também refaz a busca da capa.
-                val trilha = m.trackKey + "|" + prefs.animeManual
+                val trilha = m.trackKey + "|" + prefs.animeManual + "|" + prefs.serieNome + "|" +
+                    prefs.serieEhSerie + prefs.serieTemporada + "x" + prefs.serieEpisodio
                 if (token != null && trilha != artTrack) {
                     artTrack = trilha
                     ytId = null
                     anime = null
+                    filme = null
                     val passos = mutableListOf<String>()
                     artMp = try {
                         if (appId == null) appId = DiscordApi.ensureAppId(token, prefs.appId).also { prefs.appId = it }
                         var ref: String? = null
+
+                        // Filme/série (Seekee): o nome vem do que a pessoa escreveu em Vídeos.
+                        if (!listening && MediaReader.ehFilmeSerie(m.pkg)) {
+                            val nome = prefs.serieNome
+                            if (nome.isBlank()) passos += "escreva o filme ou a série em Vídeos"
+                            else {
+                                filme = FilmesSeries.buscar(
+                                    nome, prefs.serieEhSerie,
+                                    prefs.serieTemporada.takeIf { prefs.serieEhSerie },
+                                    prefs.serieEpisodio.takeIf { prefs.serieEhSerie },
+                                )
+                                val f = filme
+                                if (f == null) passos += "\"$nome\" não achado"
+                                else {
+                                    passos += f.diag
+                                    f.capa?.let { c ->
+                                        ref = runCatching { DiscordApi.externalAsset(token, appId!!, GameArt.preencher(c)) }
+                                            .recoverCatching { DiscordApi.externalAsset(token, appId!!, c) }
+                                            .onFailure { passos += "proxy da capa: ${it.message?.take(60)}" }
+                                            .getOrNull()
+                                    }
+                                }
+                            }
+                        }
 
                         // Anime (Tomato, Crunchyroll…): capa e nome oficiais pelo AniList.
                         if (!listening && MediaReader.ehAnime(m.pkg)) {
@@ -424,7 +452,7 @@ class PresenceService : Service() {
                 val rotulo = como?.first ?: m.appLabel
                 val now = System.currentTimeMillis()
                 val pulou = m.playing && lastKey != null && kotlin.math.abs((now - sentStart) - m.positionMs) > 4_000
-                val key = "${m.trackKey}|${m.playing}|$nameMode|$oficial|$artMp|${anime?.nomeExibido}|${como?.first}|$iconeComo"
+                val key = "${m.trackKey}|${m.playing}|$nameMode|$oficial|$artMp|${anime?.nomeExibido}|${como?.first}|$iconeComo|${filme?.titulo}|${filme?.detalhe}"
                 if (key != lastKey || pulou) {
                     lastKey = key
                     _detected.value = m.title
@@ -436,7 +464,11 @@ class PresenceService : Service() {
                     // não trocar pela versão oficial do app (que ignora a nossa capa).
                     val app = if (oficial && como == null) rotulo else rotulo + "\u200B"
                     val a = anime
-                    val (nome, detalhes, estado) = if (a != null) {
+                    val f = filme
+                    val (nome, detalhes, estado) = if (f != null) {
+                        // "Assistindo Breaking Bad" · T1:E3 · nome do episódio · Seekee
+                        Triple(f.titulo, f.detalhe ?: m.appLabel, m.appLabel)
+                    } else if (a != null) {
                         // "Assistindo Black Clover" · nome do episódio · Tomato
                         Triple(a.nomeExibido, m.title, m.appLabel)
                     } else if (!listening && MediaReader.ehAnime(m.pkg)) {
@@ -459,12 +491,13 @@ class PresenceService : Service() {
                             startTimestamp = if (m.playing) start else null,
                             endTimestamp = end,
                             largeImage = artMp,
-                            largeText = a?.nomeExibido ?: m.album ?: rotulo,
+                            largeText = filme?.titulo ?: a?.nomeExibido ?: m.album ?: rotulo,
                             smallImage = iconeComo,
                             smallText = iconeComo?.let { rotulo },
-                            applicationId = if (artMp != null || ytId != null || a?.anime?.url != null || iconeComo != null) appId else null,
+                            applicationId = if (artMp != null || ytId != null || a?.anime?.url != null || iconeComo != null || f?.link != null) appId else null,
                             buttons = ytId?.let { listOf("Assistir no YouTube" to YouTubeThumb.watch(it)) }
                                 ?: a?.anime?.url?.let { listOf("Ver no AniList" to it) }
+                                ?: f?.link?.let { listOf((if (prefs.serieEhSerie) "Ver a série" else "Ver o filme") to it) }
                                 ?: emptyList(),
                         )
                     )

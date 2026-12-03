@@ -1,5 +1,16 @@
 [
   {
+    "versao": "2.8",
+    "itens": [
+      "Vídeos: suporte ao Seekee. Escreva o filme ou a série (com temporada e episódio) e aparece a capa e o nome do episódio.",
+      "Botão \"+1 episódio\" para passar para o próximo sem digitar."
+    ],
+    "itens_en": [
+      "Videos: Seekee support. Type the movie or show (with season and episode) and the cover and episode name show up.",
+      "\"+1 episode\" button to move to the next one without typing."
+    ]
+  },
+  {
     "versao": "2.7",
     "itens": [
       "Músicas: nova opção \"Aparecer como\" para mostrar Spotify, YouTube Music, Apple Music ou Deezer no status, com o ícone, mesmo tocando em outro app.",

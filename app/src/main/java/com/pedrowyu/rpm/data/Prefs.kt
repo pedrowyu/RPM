@@ -77,6 +77,20 @@ class Prefs(context: Context) {
         get() = p.getString("music_como", "") ?: ""
         set(v) = p.edit().putString("music_como", v).apply()
 
+    /** Filme/série que a pessoa está vendo em apps sem nome (Seekee). */
+    var serieNome: String
+        get() = p.getString("serie_nome", "") ?: ""
+        set(v) = p.edit().putString("serie_nome", v.trim()).apply()
+    var serieEhSerie: Boolean
+        get() = p.getBoolean("serie_eh_serie", true)
+        set(v) = p.edit().putBoolean("serie_eh_serie", v).apply()
+    var serieTemporada: Int
+        get() = p.getInt("serie_temp", 1)
+        set(v) = p.edit().putInt("serie_temp", v).apply()
+    var serieEpisodio: Int
+        get() = p.getInt("serie_ep", 1)
+        set(v) = p.edit().putInt("serie_ep", v).apply()
+
     // ---------- 2.3 ----------
 
     /** Status do Custom guardados com nome. */

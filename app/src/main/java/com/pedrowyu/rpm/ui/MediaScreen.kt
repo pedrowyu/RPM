@@ -149,6 +149,7 @@ fun MediaScreen(title: String, listening: Boolean, onBack: () -> Unit) {
                     AparecerComo()
                 }
                 if (!listening) {
+                    SerieAtual()
                     AnimeAtual()
                 }
                 IconeOficial()
@@ -325,5 +326,56 @@ private fun AparecerComo() {
         (listOf("" to "O app de verdade") + com.pedrowyu.rpm.data.COMO_APPS.map { (k, v) -> k to v.first }).forEach { (k, nome) ->
             OpcaoComPrevia(nome, como == k, { como = k; prefs.musicComo = k })
         }
+    }
+}
+
+/** Filme ou série que está passando em apps que não mandam o nome (ex.: Seekee). */
+@Composable
+private fun SerieAtual() {
+    val context = LocalContext.current
+    val prefs = remember { com.pedrowyu.rpm.data.Prefs(context) }
+    var ehSerie by remember { mutableStateOf(prefs.serieEhSerie) }
+    var nome by remember { mutableStateOf(prefs.serieNome) }
+    var temp by remember { mutableStateOf(prefs.serieTemporada.toString()) }
+    var ep by remember { mutableStateOf(prefs.serieEpisodio.toString()) }
+    var salvo by remember { mutableStateOf(prefs.serieNome) }
+
+    fun salvar() {
+        prefs.serieEhSerie = ehSerie
+        prefs.serieNome = nome
+        prefs.serieTemporada = temp.toIntOrNull()?.coerceAtLeast(1) ?: 1
+        prefs.serieEpisodio = ep.toIntOrNull()?.coerceAtLeast(1) ?: 1
+        salvo = nome.trim()
+    }
+
+    SectionCard("Filme ou série que estou vendo") {
+        Text(
+            "Para apps que não mandam o nome do que está passando (como o Seekee). Escreva o nome e, " +
+                "se for série, a temporada e o episódio: aparece a capa e o nome do episódio.",
+            style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted,
+        )
+        OpcaoComPrevia("Série", ehSerie, { ehSerie = true })
+        OpcaoComPrevia("Filme", !ehSerie, { ehSerie = false })
+        RpmTextField(nome, { nome = it }, if (ehSerie) "Nome da série" else "Nome do filme")
+        if (ehSerie) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                RpmTextField(temp, { temp = it.filter(Char::isDigit).take(3) }, "Temporada", Modifier.weight(1f))
+                RpmTextField(ep, { ep = it.filter(Char::isDigit).take(4) }, "Episódio", Modifier.weight(1f))
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GhostButton("Salvar", { salvar() }, Modifier.weight(1f))
+            if (ehSerie && salvo.isNotBlank()) GhostButton("+1 episódio", {
+                ep = ((ep.toIntOrNull() ?: 0) + 1).toString(); salvar()
+            }, Modifier.weight(1f))
+        }
+        if (nome.isNotBlank()) {
+            TextButton(onClick = { nome = ""; prefs.serieNome = ""; salvo = "" }) { Text("Apagar", color = RpmColors.Danger) }
+        }
+        Text(
+            if (salvo.isBlank()) "Nada salvo." else "Salvo: $salvo · a capa atualiza em alguns segundos.",
+            style = MaterialTheme.typography.labelSmall,
+            color = if (salvo.isBlank()) RpmColors.Muted else RpmColors.Online,
+        )
     }
 }
