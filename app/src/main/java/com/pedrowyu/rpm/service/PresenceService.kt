@@ -198,7 +198,7 @@ class PresenceService : Service() {
     }
 
     /** Loop que troca a presença conforme o app aberto. */
-    private fun startAutoLoop(gw: DiscordGateway) {
+    private fun startAutoLoop(gw: SaidaPresenca) {
         val detector = AppDetector(this)
         val prefs = Prefs(this)
         val token = TokenStore(this).get()
@@ -314,7 +314,7 @@ class PresenceService : Service() {
      * Loop que espelha a música/vídeo tocando: título, artista, capa e a barra
      * de progresso (via timestamps de início e fim).
      */
-    private fun startMediaLoop(gw: DiscordGateway, listening: Boolean) {
+    private fun startMediaLoop(gw: SaidaPresenca, listening: Boolean) {
         val reader = MediaReader(this)
         val token = TokenStore(this).get()
         val prefs = Prefs(this)
@@ -523,7 +523,7 @@ class PresenceService : Service() {
      * Roblox: com detalhe ligado mostra o jogo (capa, criador, botões de entrar e
      * ver a página e o ícone do Roblox embaixo); desligado mostra só "Roblox".
      */
-    private fun startRobloxLoop(gw: DiscordGateway) {
+    private fun startRobloxLoop(gw: SaidaPresenca) {
         val prefs = Prefs(this)
         val token = TokenStore(this).get()
         val cookie = RobloxApi.store(this).get()
