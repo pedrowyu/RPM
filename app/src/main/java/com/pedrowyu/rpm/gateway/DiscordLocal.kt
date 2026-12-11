@@ -24,11 +24,12 @@ import java.util.UUID
  * nunca vê token nenhum. As imagens vão por link direto (o Discord busca sozinho).
  */
 class DiscordLocal(
-    private val context: Context,
+    contexto: Context,
     private val applicationId: Long,
     private val scope: CoroutineScope,
     private val onStatus: (String, Boolean) -> Unit,
 ) : SaidaPresenca {
+    private val context: Context = contexto.applicationContext
     @Volatile private var conexao: IDiscordRpcConnection? = null
     @Volatile private var ultima: RpcActivity? = null
     @Volatile private var fechado = false
@@ -63,15 +64,31 @@ class DiscordLocal(
         onStatus("Conectando ao app do Discord…", false)
         val c = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
-                runCatching {
-                    val servico = IDiscordRpcService.Stub.asInterface(binder)
-                    conexao = servico.connect(applicationId, "1", retorno)
-                    onStatus("Conectado pelo app do Discord", true)
-                    ultima?.let { enviar(it) }
-                }.onFailure {
-                    onStatus("Não deu para falar com o Discord: ${it.message}", false)
-                    reconectar()
+                // "connect" espera a resposta do Discord: fora da thread principal.
+                scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching {
+                        val servico = IDiscordRpcService.Stub.asInterface(binder)
+                        conexao = servico.connect(applicationId, "1", retorno)
+                            ?: error("o Discord não abriu a conexão")
+                        onStatus("Conectado pelo app do Discord", true)
+                        ultima?.let { enviar(it) }
+                    }.onFailure {
+                        onStatus("Não deu para falar com o Discord: ${it.message}", false)
+                        reconectar()
+                    }
                 }
+            }
+
+            // O Discord recusou (ex.: versão sem o serviço): avisa em vez de ficar "conectando".
+            override fun onNullBinding(name: ComponentName?) {
+                onStatus("O app do Discord recusou a conexão. Atualize o Discord pela Play Store", false)
+                reconectar(30_000)
+            }
+
+            override fun onBindingDied(name: ComponentName?) {
+                conexao = null
+                onStatus("Conexão com o app do Discord caiu; reconectando…", false)
+                reconectar()
             }
 
             override fun onServiceDisconnected(name: ComponentName?) {
@@ -82,11 +99,20 @@ class DiscordLocal(
         }
         ligacao = c
         val ok = runCatching {
-            context.bindService(Intent().setComponent(alvo), c, Context.BIND_AUTO_CREATE)
+            // O serviço só aceita o pedido com o "nome do canal" (a ação) junto com o endereço.
+            context.bindService(Intent(ACAO).setComponent(alvo), c, Context.BIND_AUTO_CREATE)
         }.getOrDefault(false)
         if (!ok) {
             onStatus("O app do Discord não aceitou a conexão", false)
             reconectar(30_000)
+            return
+        }
+        scope.launch {
+            delay(8_000)
+            if (!fechado && conexao == null) {
+                onStatus("O app do Discord não respondeu. Abra o Discord uma vez e tente de novo", false)
+                reconectar(10_000)
+            }
         }
     }
 
