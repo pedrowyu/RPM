@@ -147,10 +147,13 @@ fun PresetsScreen(title: String, groups: List<PresetGroup>, onBack: () -> Unit) 
                     Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    StatusPill(
-                        if (preparando) "Preparando capa…" else active?.substringAfter('/')?.let { "Ativo: $it" } ?: status,
-                        RpmColors.Online,
-                    )
+                    // O aviso ocupa o espaço que sobrar; o botão fica do tamanho dele (antes o texto quebrava "P/ar/ar").
+                    Box(Modifier.weight(1f)) {
+                        StatusPill(
+                            if (preparando) "Preparando capa…" else active?.substringAfter('/')?.let { "Ativo: $it" } ?: status,
+                            RpmColors.Online,
+                        )
+                    }
                     GhostButton("Parar", { PresenceService.stop(context); active = null }, icon = Icons.Rounded.Close)
                 }
             }

@@ -1,5 +1,16 @@
 [
   {
+    "versao": "2.9",
+    "itens": [
+      "Capas voltam a funcionar: o RPM agora se identifica para o Discord como o app oficial de Android (antes alguns pedidos davam 401 e aparecia \"sessão expirou\" mesmo com o login certo).",
+      "Botão \"Parar\" dos Presets não fica mais espremido."
+    ],
+    "itens_en": [
+      "Covers work again: RPM now identifies itself to Discord as the official Android app (some requests used to fail with 401 and show \"session expired\" even with a valid login).",
+      "The Presets \"Stop\" button is no longer squeezed."
+    ]
+  },
+  {
     "versao": "2.8",
     "itens": [
       "Vídeos: suporte ao Seekee. Escreva o filme ou a série (com temporada e episódio) e aparece a capa e o nome do episódio.",
