@@ -402,7 +402,7 @@ object DiscordApi {
                 }.getOrDefault(true)
                 // A mensagem de "sessão expirou" só vale se o Discord recusar o login em tudo.
                 error(
-                    if (!tokenOk) "o Discord recusou o login nos pedidos (401). Se o status também não aparecer, saia em Ajustes e entre de novo"
+                    if (!tokenOk) "o Discord está recusando os pedidos desta conta (401). Experimente o modo sem login: Ajustes > Sair da conta > Usar sem login"
                     else "o Discord recusou a imagem (401). Tente de novo em instantes"
                 )
             }

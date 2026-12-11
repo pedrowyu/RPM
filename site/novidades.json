@@ -1,5 +1,16 @@
 [
   {
+    "versao": "3.1",
+    "itens": [
+      "Modo sem login: corrige a conexão com o app do Discord, que ficava parada em \"Conectando…\".",
+      "Avisos mais claros quando o app do Discord recusa ou não responde."
+    ],
+    "itens_en": [
+      "No-login mode: fixes the connection to the Discord app, which got stuck on \"Connecting…\".",
+      "Clearer messages when the Discord app refuses or doesn't respond."
+    ]
+  },
+  {
     "versao": "3.0",
     "itens": [
       "Novo modo sem login: o status sai pelo app do Discord instalado no celular, na conta logada nele. O RPM não precisa do seu token.",
