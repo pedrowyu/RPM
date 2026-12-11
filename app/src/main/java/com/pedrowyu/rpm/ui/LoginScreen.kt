@@ -39,7 +39,7 @@ import org.json.JSONArray
 // ---------- Boas-vindas ----------
 
 @Composable
-fun WelcomeScreen(onSiteLogin: () -> Unit, onTokenLogin: () -> Unit) {
+fun WelcomeScreen(onSiteLogin: () -> Unit, onSemLogin: () -> Unit, onTokenLogin: () -> Unit) {
     Box(Modifier.fillMaxSize().glowBackground()) {
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 24.dp, vertical = 16.dp),
@@ -61,6 +61,14 @@ fun WelcomeScreen(onSiteLogin: () -> Unit, onTokenLogin: () -> Unit) {
             Spacer(Modifier.weight(1f))
             GradientButton("Entrar com Discord", onSiteLogin, Modifier.fillMaxWidth())
             Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(10.dp))
+            GhostButton("Usar sem login (app do Discord)", onSemLogin, Modifier.fillMaxWidth())
+            Text(
+                "Sem login, o status sai pelo app do Discord instalado neste celular, na conta logada nele.",
+                style = MaterialTheme.typography.labelSmall, color = RpmColors.Muted,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+            )
             TextButton(onClick = onTokenLogin) { Text("Tenho um token", color = RpmColors.Muted) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Lock, null, tint = RpmColors.Muted, modifier = Modifier.size(14.dp))

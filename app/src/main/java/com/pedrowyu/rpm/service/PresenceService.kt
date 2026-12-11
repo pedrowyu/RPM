@@ -29,6 +29,8 @@ import com.pedrowyu.rpm.data.RobloxApi
 import com.pedrowyu.rpm.data.YouTubeThumb
 import com.pedrowyu.rpm.data.TokenStore
 import com.pedrowyu.rpm.gateway.DiscordGateway
+import com.pedrowyu.rpm.gateway.DiscordLocal
+import com.pedrowyu.rpm.gateway.SaidaPresenca
 import com.pedrowyu.rpm.gateway.RpcActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -121,7 +123,7 @@ class PresenceService : Service() {
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private var gateway: DiscordGateway? = null
+    private var gateway: SaidaPresenca? = null
     private var autoJob: Job? = null
     private var fatal = false
     private var ultimoIntent: Intent? = null
@@ -155,15 +157,25 @@ class PresenceService : Service() {
         val intent = intent?.takeIf { it.extras != null } ?: ultimoIntent
         if (intent != null) ultimoIntent = Intent(intent)
         runCatching { if (!wakeLock.isHeld) wakeLock.acquire() }
-        val gw = gateway ?: DiscordGateway(
-            token = token,
-            scope = scope,
-            onStatus = { text, online ->
-                _status.value = text
-                _online.value = online
-                updateNotification(text)
-            },
-            onFatal = { fatal = true; _status.value = it; stopSelf() },
+        val aoStatus: (String, Boolean) -> Unit = { text, online ->
+            _status.value = text
+            _online.value = online
+            updateNotification(text)
+        }
+        // Sem login: o status vai pelo app do Discord do celular. Com login: pela conexão da conta.
+        val gw = gateway ?: (
+            if (token == TokenStore.LOCAL) DiscordLocal(
+                context = this,
+                applicationId = Prefs(this).appId.ifBlank { DiscordApi.DEFAULT_APP_ID }.toLongOrNull()
+                    ?: DiscordApi.DEFAULT_APP_ID.toLong(),
+                scope = scope,
+                onStatus = aoStatus,
+            ) else DiscordGateway(
+                token = token,
+                scope = scope,
+                onStatus = aoStatus,
+                onFatal = { fatal = true; _status.value = it; stopSelf() },
+            )
         ).also { gateway = it; it.connect() }
 
         val isAuto = intent?.getBooleanExtra("auto", false) ?: false

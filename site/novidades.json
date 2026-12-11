@@ -1,5 +1,18 @@
 [
   {
+    "versao": "3.0",
+    "itens": [
+      "Novo modo sem login: o status sai pelo app do Discord instalado no celular, na conta logada nele. O RPM não precisa do seu token.",
+      "No modo sem login as capas vão por link direto, sem os erros de 401.",
+      "O login pelo Discord continua disponível (é ele que mostra o selo de PlayStation/Xbox)."
+    ],
+    "itens_en": [
+      "New no-login mode: your status goes through the Discord app on your phone, on the account signed in there. RPM doesn't need your token.",
+      "In no-login mode covers go by direct link, without 401 errors.",
+      "Signing in with Discord is still available (it's what shows the PlayStation/Xbox badge)."
+    ]
+  },
+  {
     "versao": "2.9",
     "itens": [
       "Capas voltam a funcionar: o RPM agora se identifica para o Discord como o app oficial de Android (antes alguns pedidos davam 401 e aparecia \"sessão expirou\" mesmo com o login certo).",

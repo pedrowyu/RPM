@@ -80,6 +80,7 @@ private fun RpmApp(store: TokenStore) {
     LaunchedEffect(screen) {
         if (screen == Screen.Home && user == null) {
             val token = store.get() ?: return@LaunchedEffect
+            if (token == TokenStore.LOCAL) return@LaunchedEffect   // sem login: não há conta para buscar
             try {
                 user = DiscordApi.me(token)
             } catch (e: DiscordApi.InvalidToken) {
@@ -112,6 +113,7 @@ private fun RpmApp(store: TokenStore) {
             when (s) {
                 Screen.Welcome -> WelcomeScreen(
                     onSiteLogin = { siteLogin = true },
+                    onSemLogin = { store.save(TokenStore.LOCAL); screen = Screen.Home },
                     onTokenLogin = { screen = Screen.TokenLogin },
                 )
                 Screen.TokenLogin -> TokenLoginScreen(onBack = { screen = Screen.Welcome }, onToken = onToken)
