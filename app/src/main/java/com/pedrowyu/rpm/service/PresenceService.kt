@@ -165,7 +165,7 @@ class PresenceService : Service() {
         // Sem login: o status vai pelo app do Discord do celular. Com login: pela conexão da conta.
         val gw = gateway ?: (
             if (token == TokenStore.LOCAL) DiscordLocal(
-                context = this,
+                contexto = this,
                 applicationId = Prefs(this).appId.ifBlank { DiscordApi.DEFAULT_APP_ID }.toLongOrNull()
                     ?: DiscordApi.DEFAULT_APP_ID.toLong(),
                 scope = scope,
