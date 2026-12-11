@@ -67,16 +67,39 @@ object DiscordApi {
                 if (auth == null || req.url.host != "discord.com") req
                 else req.newBuilder()
                     .header("Authorization", limparToken(auth))
-                    .header("User-Agent", UA)
-                    .header("X-Super-Properties", superProperties())
-                    .header("X-Discord-Locale", "pt-BR")
+                    .header("User-Agent", UA_ANDROID)
+                    .header("X-Super-Properties", superAndroid)
+                    .header("X-Discord-Locale", java.util.Locale.getDefault().toLanguageTag())
                     .header("X-Discord-Timezone", java.util.TimeZone.getDefault().id)
-                    .header("Origin", "https://discord.com")
-                    .header("Referer", "https://discord.com/channels/@me")
                     .build()
             )
         }
         .build()
+
+    // Pedidos com token se identificam como o app oficial do Discord para Android (o mesmo que o
+    // Lyner faz). Sem essa "identidade" de celular, o Discord desconfia e responde 401 nas capas
+    // (external-assets), mesmo com o login certo e o status funcionando.
+    private const val ANDROID_BUILD = 314013
+    private const val UA_ANDROID = "Discord-Android/$ANDROID_BUILD;RNA"
+    private val superAndroid: String by lazy {
+        // Gerados uma vez por abertura do app: trocar a cada pedido é o que um app de verdade nunca faz.
+        val o = JSONObject()
+            .put("os", "Android")
+            .put("browser", "Discord Android")
+            .put("device", android.os.Build.DEVICE)
+            .put("system_locale", java.util.Locale.getDefault().toString())
+            .put("client_version", "314.13 - Stable")
+            .put("release_channel", "googleRelease")
+            .put("device_vendor_id", java.util.UUID.randomUUID().toString())
+            .put("client_uuid", java.util.UUID.randomUUID().toString())
+            .put("client_launch_id", java.util.UUID.randomUUID().toString())
+            .put("os_version", android.os.Build.VERSION.RELEASE)
+            .put("os_sdk_version", android.os.Build.VERSION.SDK_INT.toString())
+            .put("client_build_number", ANDROID_BUILD)
+            .put("client_event_source", JSONObject.NULL)
+            .put("design_id", 0)
+        Base64.encodeToString(o.toString().toByteArray(), Base64.NO_WRAP)
+    }
 
     /** Tira aspas, espaços e quebras de linha que vêm junto quando o token é copiado. */
     fun limparToken(t: String): String = t.trim().trim('"', '\'', ' ', '\n', '\r')
@@ -372,8 +395,9 @@ object DiscordApi {
                     client.newCall(Request.Builder().url("https://discord.com/api/v9/users/@me")
                         .header("Authorization", token).build()).execute().use { it.isSuccessful }
                 }.getOrDefault(true)
+                // A mensagem de "sessão expirou" só vale se o Discord recusar o login em tudo.
                 error(
-                    if (!tokenOk) "sua sessão do Discord expirou: saia do RPM (Ajustes) e entre de novo"
+                    if (!tokenOk) "o Discord recusou o login nos pedidos (401). Se o status também não aparecer, saia em Ajustes e entre de novo"
                     else "o Discord recusou a imagem (401). Tente de novo em instantes"
                 )
             }
