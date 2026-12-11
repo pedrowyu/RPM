@@ -12,10 +12,6 @@ import javax.crypto.spec.GCMParameterSpec
 
 /** Guarda um segredo (token do Discord, sessão do Roblox) cifrado com uma chave AES do Android Keystore (a chave nunca sai do aparelho). */
 class TokenStore(context: Context, arquivo: String = "auth") {
-    companion object {
-        /** Guardado no lugar do token no modo sem login (status pelo app do Discord do celular). */
-        const val LOCAL = "rpm-local"
-    }
 
     private val prefs = context.getSharedPreferences(arquivo, Context.MODE_PRIVATE)
 
@@ -55,8 +51,10 @@ class TokenStore(context: Context, arquivo: String = "auth") {
     private fun b64(bytes: ByteArray) = Base64.encodeToString(bytes, Base64.NO_WRAP)
     private fun unb64(s: String) = Base64.decode(s, Base64.NO_WRAP)
 
-    private companion object {
-        const val ALIAS = "rpc_token_key"
-        const val TRANSFORMATION = "AES/GCM/NoPadding"
+    companion object {
+        /** Guardado no lugar do token no modo sem login (status pelo app do Discord do celular). */
+        const val LOCAL = "rpm-local"
+        private const val ALIAS = "rpc_token_key"
+        private const val TRANSFORMATION = "AES/GCM/NoPadding"
     }
 }
