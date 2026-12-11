@@ -333,6 +333,16 @@ private fun SettingsScreen(user: DiscordUser?, onLogout: () -> Unit, onNovidades
                 GhostButton("Salvar", { prefs.appId = appId }, Modifier.fillMaxWidth())
             }
 
+            if (com.pedrowyu.rpm.data.TokenStore(context).get() == com.pedrowyu.rpm.data.TokenStore.LOCAL) {
+                SectionCard("Modo sem login") {
+                    Text(
+                        "O status sai pelo app do Discord deste celular, na conta logada nele. Deixe o Discord instalado e logado. " +
+                            "Para usar uma conta com login (com o selo do PlayStation/Xbox), toque em Sair da conta e entre com o Discord.",
+                        style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted,
+                    )
+                }
+            }
+
             SectionCard("Idioma") {
                 // Uma opção por linha: em inglês os nomes ficavam apertados lado a lado.
                 Column {

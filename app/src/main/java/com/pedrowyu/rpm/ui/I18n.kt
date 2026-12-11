@@ -185,6 +185,14 @@ object I18n {
             "For apps that don't send what's playing (like Seekee). Type the name and, for a show, the season and episode: the cover and episode name show up.",
         "Nome da série" to "Show name", "Nome do filme" to "Movie name", "Temporada" to "Season", "Episódio" to "Episode",
         "+1 episódio" to "+1 episode", "Nada salvo." to "Nothing saved.",
+        "Usar sem login (app do Discord)" to "Use without login (Discord app)",
+        "Sem login, o status sai pelo app do Discord instalado neste celular, na conta logada nele." to
+            "Without login, your status goes through the Discord app on this phone, on the account signed in there.",
+        "Modo sem login" to "No-login mode",
+        "O status sai pelo app do Discord deste celular, na conta logada nele. Deixe o Discord instalado e logado. Para usar uma conta com login (com o selo do PlayStation/Xbox), toque em Sair da conta e entre com o Discord." to
+            "Your status goes through the Discord app on this phone, on the account signed in there. Keep Discord installed and signed in. To use a signed-in account (with the PlayStation/Xbox badge), tap Log out and sign in with Discord.",
+        "Conectado pelo app do Discord" to "Connected through the Discord app", "Conectando ao app do Discord…" to "Connecting to the Discord app…",
+        "Instale e entre no app do Discord para usar sem login" to "Install and sign in to the Discord app to use without login",
         // presets: busca e favoritos
         "Buscar jogo" to "Search game", "Favoritos" to "Favorites", "Nenhum jogo encontrado." to "No game found.",
         // atualizações e backup

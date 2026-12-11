@@ -12,8 +12,8 @@ android {
         applicationId = "com.rpm.mobile"
         minSdk = 26
         targetSdk = 35
-        versionCode = 24
-        versionName = "2.9"
+        versionCode = 25
+        versionName = "3.0"
     }
 
     // Chave fixa de assinatura: vem dos segredos do GitHub (nunca fica no repositório).
@@ -41,7 +41,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        aidl = true   // interface do serviço de status do app do Discord (modo sem login)
+    }
     lint {
         checkReleaseBuilds = false
         abortOnError = false

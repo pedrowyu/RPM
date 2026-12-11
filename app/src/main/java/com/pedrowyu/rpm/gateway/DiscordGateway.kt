@@ -25,7 +25,7 @@ class DiscordGateway(
     private val scope: CoroutineScope,
     private val onStatus: (text: String, online: Boolean) -> Unit,
     private val onFatal: (String) -> Unit,
-) {
+) : SaidaPresenca {
     private val client = OkHttpClient.Builder()
         .readTimeout(0, TimeUnit.MILLISECONDS)
         .build()
@@ -44,17 +44,17 @@ class DiscordGateway(
     @Volatile private var resumeUrl: String? = null
     @Volatile private var presence: JSONObject = presencePayload(null)
 
-    fun connect() {
+    override fun connect() {
         stopped = false
         open(resume = false)
     }
 
-    fun setPresence(activity: RpcActivity?) {
+    override fun setPresence(activity: RpcActivity?) {
         presence = presencePayload(activity)
         if (ready) send(3, presence)
     }
 
-    fun close() {
+    override fun close() {
         stopped = true
         heartbeatJob?.cancel()
         reconnectJob?.cancel()

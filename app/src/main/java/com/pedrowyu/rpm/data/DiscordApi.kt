@@ -381,6 +381,11 @@ object DiscordApi {
      * que pode virar large_image/small_image. Precisa de um application_id válido.
      */
     suspend fun externalAsset(token: String, appId: String, url: String): String = withContext(Dispatchers.IO) {
+        // Sem login (app do Discord do celular): o próprio Discord busca a imagem pelo link.
+        if (token == TokenStore.LOCAL) {
+            require(url.startsWith("http")) { "imagem precisa ser um link" }
+            return@withContext url
+        }
         val body = JSONObject().put("urls", org.json.JSONArray().put(url))
         val request = Request.Builder()
             .url("https://discord.com/api/v9/applications/$appId/external-assets")
@@ -535,6 +540,12 @@ object DiscordApi {
 
     suspend fun imageRef(token: String, appId: String, bytes: ByteArray): String {
         val falhas = mutableListOf<String>()
+
+        // Sem login: hospeda a imagem e manda o link (o app do Discord busca sozinho).
+        if (token == TokenStore.LOCAL) {
+            return runCatching { uploadImage(bytes, "image.png") }
+                .getOrElse { error("não deu para hospedar a imagem (${it.message?.take(90)}). Use um link") }
+        }
 
         // Quem não é dono do aplicativo do RPM só tem o host externo (o resto dá 401).
         if (!souDono(token, appId)) {
