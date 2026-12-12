@@ -213,6 +213,8 @@ class PresenceService : Service() {
             var ultimoEnvio = "nada ainda"
             val hora = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault())
             var iconeJob: Job? = null
+            val ativa = java.util.concurrent.atomic.AtomicReference<RpcActivity?>(null)
+            var renovarEm = 0L
             while (isActive) {
                 val leitura = runCatching { detector.current() }
                 val fg = leitura.getOrNull()
@@ -220,7 +222,7 @@ class PresenceService : Service() {
                 val allowed = prefs.selectedApps
                 // Abrir o Discord (para ver o perfil) ou o próprio RPM não conta como troca de app.
                 val transparente = detector.bruto.let { it == packageName || it?.startsWith("com.discord") == true }
-                val naLista = fg?.takeIf { allowed.isEmpty() || it.packageName in allowed }
+                val naLista = fg?.takeIf { !transparente && (allowed.isEmpty() || it.packageName in allowed) }
                 val manter = prefs.autoManter
                 val agora = System.currentTimeMillis()
                 if (naLista != null) {
@@ -261,6 +263,8 @@ class PresenceService : Service() {
                 )
                 if (chave != last) {
                     last = chave
+                    ativa.set(null)
+                    renovarEm = android.os.SystemClock.elapsedRealtime() + 180_000L
                     _detected.value = app?.label
                     iconeJob?.cancel()
                     if (app == null) {
@@ -277,7 +281,9 @@ class PresenceService : Service() {
                         )
                         // Mostra na hora só com o nome; o ícone entra assim que estiver pronto.
                         val pronto = icones[app.packageName]
-                        gw.setPresence(presenca(pronto))
+                        val inicial = presenca(pronto)
+                        ativa.set(inicial)
+                        gw.setPresence(inicial)
                         if (token != null && !icones.containsKey(app.packageName)) {
                             iconeJob = launch {
                                 val ref = try {
@@ -298,12 +304,22 @@ class PresenceService : Service() {
                                 }
                                 icones[app.packageName] = ref
                                 _imageError.value = if (ref == null) "sem ícone para ${app.label}" else null
-                                if (ref != null && last == app.packageName) gw.setPresence(presenca(ref))
+                                if (ref != null && isActive) {
+                                    val completa = presenca(ref)
+                                    if (ativa.compareAndSet(inicial, completa)) gw.setPresence(completa)
+                                }
                             }
                         } else if (appId == null && pronto != null) {
                             appId = prefs.appId.ifBlank { DiscordApi.DEFAULT_APP_ID }
                         }
                     }
+                } else if (app != null && android.os.SystemClock.elapsedRealtime() >= renovarEm) {
+                    // Renova a mesma atividade sem reiniciar o relógio nem estender o prazo de saída.
+                    ativa.get()?.let {
+                        gw.setPresence(it)
+                        ultimoEnvio = app.label + " (renovado) às " + hora.format(java.util.Date())
+                    }
+                    renovarEm = android.os.SystemClock.elapsedRealtime() + 180_000L
                 }
                 delay(3_000)
             }
