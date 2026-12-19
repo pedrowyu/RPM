@@ -79,8 +79,12 @@ object DiscordApi {
     // Pedidos com token se identificam como o app oficial do Discord para Android (o mesmo que o
     // Lyner faz). Sem essa "identidade" de celular, o Discord desconfia e responde 401 nas capas
     // (external-assets), mesmo com o login certo e o status funcionando.
-    private const val ANDROID_BUILD = 314013
-    private const val UA_ANDROID = "Discord-Android/$ANDROID_BUILD;RNA"
+    // Atualizado em 19/12/2026 para o Discord Android estável da época (359.20).
+    // Identidade velha (314.13) faz o Discord desconfiar e responder 401 no
+    // external-assets, mesmo com a sessão válida. Revisar quando o app oficial
+    // andar várias versões: o build é a versão sem ponto (359.20 -> 359020).
+    private const val ANDROID_BUILD = 359020
+    const val UA_ANDROID = "Discord-Android/$ANDROID_BUILD;RNA"
     private val superAndroid: String by lazy {
         // Gerados uma vez por abertura do app: trocar a cada pedido é o que um app de verdade nunca faz.
         val o = JSONObject()
@@ -88,7 +92,7 @@ object DiscordApi {
             .put("browser", "Discord Android")
             .put("device", android.os.Build.DEVICE)
             .put("system_locale", java.util.Locale.getDefault().toString())
-            .put("client_version", "314.13 - Stable")
+            .put("client_version", "359.20 - Stable")
             .put("release_channel", "googleRelease")
             .put("device_vendor_id", java.util.UUID.randomUUID().toString())
             .put("client_uuid", java.util.UUID.randomUUID().toString())
@@ -100,6 +104,15 @@ object DiscordApi {
             .put("design_id", 0)
         Base64.encodeToString(o.toString().toByteArray(), Base64.NO_WRAP)
     }
+
+    /**
+     * A mesma identidade Android do REST, para o gateway (IDENTIFY) não se
+     * apresentar como outro cliente: identidade trocando entre REST e gateway
+     * é um dos motivos de o Discord derrubar a sessão com 401.
+     */
+    fun identidadeAndroid(): JSONObject = JSONObject(
+        String(Base64.decode(superAndroid, Base64.NO_WRAP), Charsets.UTF_8)
+    )
 
     /** Tira aspas, espaços e quebras de linha que vêm junto quando o token é copiado. */
     fun limparToken(t: String): String = t.trim().trim('"', '\'', ' ', '\n', '\r')
@@ -383,7 +396,9 @@ object DiscordApi {
     suspend fun externalAsset(token: String, appId: String, url: String): String = withContext(Dispatchers.IO) {
         // Sem login (app do Discord do celular): o próprio Discord busca a imagem pelo link.
         if (token == TokenStore.LOCAL) {
-            require(url.startsWith("http")) { "imagem precisa ser um link" }
+            // Igual ao Lyner: sem login não há proxy nem token; o link https da
+            // capa vai direto no large_image e o app do Discord busca sozinho.
+            require(url.startsWith("https://")) { "imagem precisa ser um link https" }
             return@withContext url
         }
         val body = JSONObject().put("urls", org.json.JSONArray().put(url))
@@ -395,16 +410,11 @@ object DiscordApi {
         client.newCall(request).execute().use { r ->
             val raw = r.body?.string().orEmpty()
             if (r.code == 401) {
-                // Descobre se o token caiu (sessão encerrada) ou se é só este caminho.
-                val tokenOk = runCatching {
-                    client.newCall(Request.Builder().url("https://discord.com/api/v9/users/@me")
-                        .header("Authorization", token).build()).execute().use { it.isSuccessful }
-                }.getOrDefault(true)
-                // A mensagem de "sessão expirou" só vale se o Discord recusar o login em tudo.
-                error(
-                    if (!tokenOk) "o Discord está recusando os pedidos desta conta (401). Experimente o modo sem login: Ajustes > Sair da conta > Usar sem login"
-                    else "o Discord recusou a imagem (401). Tente de novo em instantes"
-                )
+                // Sem sondar /users/@me depois: pedido extra com a sessão já
+                // recusada só piora a desconfiança do Discord. A presença vai
+                // sem capa (quem chama trata) e a pessoa escolhe relogar ou
+                // usar o modo sem login, que não depende de token nem de proxy.
+                error("o Discord recusou a capa desta conta (401). Saia e entre de novo, ou use o modo sem login: Ajustes > Sair da conta > Usar sem login")
             }
             require(r.isSuccessful) { "proxy HTTP ${r.code}: ${raw.take(90)}" }
             val arr = org.json.JSONArray(raw)
