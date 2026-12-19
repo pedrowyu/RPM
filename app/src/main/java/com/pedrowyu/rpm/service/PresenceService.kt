@@ -346,6 +346,8 @@ class PresenceService : Service() {
             var ytId: String? = null
             var anime: AnimeMatch.Resultado? = null
             var filme: FilmesSeries.Resultado? = null
+            var capaTentadaEm = 0L
+            var capaFalhou = false
 
             while (isActive) {
                 val m = reader.active(kind)
@@ -364,8 +366,14 @@ class PresenceService : Service() {
                 // Trocar o "anime que estou vendo" também refaz a busca da capa.
                 val trilha = m.trackKey + "|" + prefs.animeManual + "|" + prefs.serieNome + "|" +
                     prefs.serieEhSerie + prefs.serieTemporada + "x" + prefs.serieEpisodio
-                if (token != null && trilha != artTrack) {
+                // Se o proxy recusou (ex.: 401), tenta a capa de novo em 1 min
+                // sem esperar trocar de episódio; enquanto isso a presença já
+                // está no perfil, só sem capa (largeImage = null abaixo).
+                val repetirCapa = capaFalhou && artMp == null &&
+                    System.currentTimeMillis() - capaTentadaEm > 60_000L
+                if (token != null && (trilha != artTrack || repetirCapa)) {
                     artTrack = trilha
+                    capaTentadaEm = System.currentTimeMillis()
                     ytId = null
                     anime = null
                     filme = null
@@ -456,7 +464,13 @@ class PresenceService : Service() {
                         passos += e.message?.take(80) ?: "erro"
                         null
                     }
-                    if (artMp != null) passos += "ok: ${artMp!!.take(40)}"
+                    capaFalhou = artMp == null && passos.any { it.contains("proxy") }
+                    if (artMp != null) {
+                        passos += if (token == TokenStore.LOCAL) "capa por link direto (sem login)"
+                                  else "ok: ${artMp!!.take(40)}"
+                    } else if (capaFalhou) {
+                        passos += "presença enviada sem capa; nova tentativa em 1 min"
+                    }
                     _mediaDiag.value = passos.joinToString(" · ")
                     _imageError.value = if (artMp == null) passos.lastOrNull() else null
                 }

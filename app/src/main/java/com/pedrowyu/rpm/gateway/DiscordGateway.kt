@@ -1,6 +1,5 @@
 package com.pedrowyu.rpm.gateway
 
-import android.os.Build
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -11,6 +10,7 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
+import com.pedrowyu.rpm.data.DiscordApi
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 import kotlin.math.min
@@ -71,7 +71,9 @@ class DiscordGateway(
         val base = resumeUrl.takeIf { resume } ?: DEFAULT_URL
         onStatus(if (resume) "Reconectando…" else "Conectando…", false)
 
-        val request = Request.Builder().url("$base/?v=10&encoding=json").build()
+        val request = Request.Builder().url("$base/?v=10&encoding=json")
+            .header("User-Agent", DiscordApi.UA_ANDROID)
+            .build()
         socket = client.newWebSocket(request, object : WebSocketListener() {
             override fun onMessage(webSocket: WebSocket, text: String) {
                 if (gen == generation) runCatching { handle(JSONObject(text), resume) }
@@ -179,10 +181,9 @@ class DiscordGateway(
         OP_IDENTIFY,
         JSONObject()
             .put("token", token)
-            .put("properties", JSONObject()
-                .put("os", "Android")
-                .put("browser", "Discord Android")
-                .put("device", Build.MODEL))
+            // Mesma identidade do REST (versão/build/UUIDs): trocar de cliente
+            // entre gateway e external-assets derruba a sessão com 401.
+            .put("properties", DiscordApi.identidadeAndroid())
             .put("compress", false)
             .put("presence", presence)
     )
