@@ -23,10 +23,17 @@ data class RpcActivity(
     val platform: String? = null,
     /** Até 2 botões: (texto, link https). */
     val buttons: List<Pair<String, String>> = emptyList(),
+    /**
+     * O que aparece no card pequeno (lista de membros/DM):
+     * 0 = name, 1 = state, 2 = details. Null mantém o padrão de cada saída.
+     * Anime/filme usa 0 para o card pequeno mostrar o título, não o app (ex.: Tomato).
+     */
+    val statusDisplayType: Int? = null,
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("name", name)
         put("type", type)
+        statusDisplayType?.let { put("status_display_type", it) }
         details?.let { put("details", it) }
         state?.let { put("state", it) }
         if (startTimestamp != null || endTimestamp != null) {

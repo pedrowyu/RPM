@@ -536,6 +536,10 @@ class PresenceService : Service() {
                             largeText = filme?.titulo ?: a?.nomeExibido ?: m.album ?: rotulo,
                             smallImage = iconeComo,
                             smallText = iconeComo?.let { rotulo },
+                            // Card pequeno (lista/DM): anime/filme mostra o título (name),
+                            // não o app no state (ex.: "Tokyo Revengers", não "Tomato").
+                            // O card grande continua igual: título, episódio e app embaixo.
+                            statusDisplayType = if (a != null || f != null) 0 else null,
                             applicationId = if (artMp != null || ytId != null || a?.anime?.url != null || iconeComo != null || f?.link != null) appId else null,
                             buttons = ytId?.let { listOf("Assistir no YouTube" to YouTubeThumb.watch(it)) }
                                 ?: a?.anime?.url?.let { listOf("Ver no AniList" to it) }
