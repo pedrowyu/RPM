@@ -148,8 +148,10 @@ class DiscordLocal(
     private fun paraJson(a: RpcActivity): JSONObject {
         // Igual ao Lyner no modo sem login: nome no título do card e
         // instance=false; a capa vai por link https direto no large_image.
+        // status_display_type: 0=name, 1=state, 2=details (card pequeno).
+        // Padrão 1 (state) como antes; anime/filme pede 0 para mostrar o título.
         val o = JSONObject().put("type", a.type).put("name", a.name.take(128))
-            .put("status_display_type", 1)
+            .put("status_display_type", a.statusDisplayType ?: 1)
             .put("instance", false)
         a.details?.let { o.put("details", it.take(128)) }
         a.state?.let { o.put("state", it.take(128)) }
