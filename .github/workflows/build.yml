@@ -41,7 +41,23 @@ jobs:
           APK=app/build/outputs/apk/release/app-release.apk
           if [ -n "$RPM_KEYSTORE_PATH" ]; then echo "Assinado com a chave fixa do RPM"; else echo "::warning::Sem os segredos: assinado com a chave de teste"; fi
           cp "$APK" RPM.apk
+      - name: APK de teste (release rascunho)
+        if: github.ref == 'refs/heads/feature/rpm-4.0-activity-engine'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [ -n "${RPM_KEYSTORE_PATH:-}" ] || { echo "::error::Chave oficial obrigatoria"; exit 1; }
+          signer=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+          expected=$(keytool -exportcert -keystore "$RPM_KEYSTORE_PATH" -alias "$RPM_KEY_ALIAS" -storepass:env RPM_KEYSTORE_PASSWORD | sha256sum | awk '{print $1}')
+          actual=$("$signer" verify --print-certs RPM.apk | awk '/Signer #1 certificate SHA-256 digest:/ {print $NF; exit}')
+          [ -n "$actual" ] && [ "$actual" = "$expected" ] || { echo "::error::Assinatura invalida"; exit 1; }
+          tag="rpm-4.0-preview-${GITHUB_SHA:0:12}"
+          cp RPM.apk RPM-4.0-preview.apk
+          gh release create "$tag" RPM-4.0-preview.apk --draft --prerelease --target "$GITHUB_SHA" --title "RPM 4.0 - Preview" --notes "APK de teste. Versao interna 3.1.2. Commit: $GITHUB_SHA" --repo "$GITHUB_REPOSITORY"
       - uses: actions/upload-artifact@v4
+        if: github.ref != 'refs/heads/feature/rpm-4.0-activity-engine'
         with:
           name: RPM
           path: RPM.apk
