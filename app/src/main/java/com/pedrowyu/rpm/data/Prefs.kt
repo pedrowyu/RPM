@@ -60,6 +60,11 @@ class Prefs(context: Context) {
         get() = p.getString("anime_manual", "").orEmpty()
         set(v) = p.edit().putString("anime_manual", v.trim()).apply()
 
+    /** Explicit opt-in: the old Auto mode only shares app names. */
+    var deepPresence: Boolean
+        get() = p.getBoolean("deep_presence", false)
+        set(v) = p.edit().putBoolean("deep_presence", v).apply()
+
     var selectedApps: Set<String>
         get() = p.getStringSet("auto_apps", emptySet())?.toSet() ?: emptySet()
         set(v) = p.edit().putStringSet("auto_apps", v).apply()

@@ -93,6 +93,32 @@ fun AutoScreen(onBack: () -> Unit) {
                     }
                 }
 
+                SectionCard("Deep Presence") {
+                    var deep by remember { mutableStateOf(com.pedrowyu.rpm.data.Prefs(context).deepPresence) }
+                    var mediaAccess by remember { mutableStateOf(com.pedrowyu.rpm.data.MediaReader.hasAccess(context)) }
+                    DisposableEffect(lifecycle) {
+                        val obs = LifecycleEventObserver { _, event ->
+                            if (event == Lifecycle.Event.ON_RESUME) mediaAccess = com.pedrowyu.rpm.data.MediaReader.hasAccess(context)
+                        }
+                        lifecycle.addObserver(obs)
+                        onDispose { lifecycle.removeObserver(obs) }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Mostrar atividade detalhada", modifier = Modifier.weight(1f))
+                        Switch(checked = deep, onCheckedChange = {
+                            deep = it
+                            com.pedrowyu.rpm.data.Prefs(context).deepPresence = it
+                        })
+                    }
+                    Text("Mostra a mídia do app aberto e o jogo do Roblox vinculado. Sem dados, mostra só o nome do app.",
+                        style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
+                    Text("Não lê conversas nem mostra IDs de servidores privados. Você escolhe os apps abaixo.",
+                        style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
+                    if (deep && !mediaAccess) {
+                        GhostButton("Permitir acesso à mídia", { context.startActivity(com.pedrowyu.rpm.data.MediaReader.settingsIntent()) }, Modifier.fillMaxWidth())
+                    }
+                }
+
                 SectionCard("Ao sair do app") {
                     var manter by remember { mutableIntStateOf(com.pedrowyu.rpm.data.Prefs(context).autoManter) }
                     Text(
@@ -133,7 +159,7 @@ fun AutoScreen(onBack: () -> Unit) {
                 }
             }
 
-            WarningCard("A detecção mostra o nome do app aberto. Alguns apps aparecem sem ícone por enquanto.")
+            WarningCard("Detalhes dependem dos dados que o aplicativo disponibiliza. Alguns apps podem aparecer sem capa.")
             Spacer(Modifier.height(16.dp))
         }
     }

@@ -69,6 +69,11 @@ object I18n {
     )
 
     private val EN = mapOf(
+        "Mostrar atividade detalhada" to "Show detailed activity",
+        "Mostra a mídia do app aberto e o jogo do Roblox vinculado. Sem dados, mostra só o nome do app." to "Shows media from the open app and the linked Roblox game. Without data, only the app name is shown.",
+        "Não lê conversas nem mostra IDs de servidores privados. Você escolhe os apps abaixo." to "Does not read conversations or show private server IDs. Choose apps below.",
+        "Permitir acesso à mídia" to "Allow media access",
+        "Detalhes dependem dos dados que o aplicativo disponibiliza. Alguns apps podem aparecer sem capa." to "Details depend on the data the app provides. Some apps may show without artwork.",
         // geral
         "Ajustes" to "Settings", "Voltar" to "Back", "Salvar" to "Save", "Cancelar" to "Cancel",
         "Confirmar" to "Confirm", "Continuar" to "Continue", "Apagar" to "Delete", "Limpar" to "Clear",
