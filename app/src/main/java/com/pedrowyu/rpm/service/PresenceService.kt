@@ -283,7 +283,7 @@ class PresenceService : Service() {
                 }
                 // Only read the selected foreground app. Opening RPM/Discord keeps
                 // the previous card, without inspecting either app's content.
-                if (detailed && naLista != null) {
+                if (detailed && (naLista != null || transparente)) {
                     if (pkg == "com.roblox.client") {
                         if (elapsed >= nextRoblox && robloxJob?.isActive != true) {
                             nextRoblox = elapsed + 15_000
@@ -294,7 +294,9 @@ class PresenceService : Service() {
                         }
                         detail = robloxResult.get()
                     } else {
-                        detail = engine.game(naLista) ?: engine.media(naLista.packageName)
+                        // Refresh the same selected app while the user checks Discord/RPM.
+                        // Never inspect the transparent app itself.
+                        detail = app?.let { engine.game(it) ?: engine.media(it.packageName) }
                     }
                 } else if (!transparente) {
                     // A held app name is safe, but don't keep publishing old media.
@@ -330,7 +332,8 @@ class PresenceService : Service() {
                 }
                 val game = current?.takeIf { it.type == 0 }?.identity
                 if (game != lastGame) { gameSince = agora; lastGame = game }
-                val chave = app?.let { listOf<Any?>(it.packageName, current?.key) }
+                val missingMedia = detailed && pkg != null && current == null && ActivityEngine.isKnownMediaApp(pkg)
+                val chave = app?.let { listOf<Any?>(it.packageName, current?.key, missingMedia) }
                 val oldStart = ativa.get()?.startTimestamp
                 val newStart = current?.start(agora)
                 val seeked = naLista != null && oldStart != null && newStart != null &&
@@ -354,7 +357,15 @@ class PresenceService : Service() {
                         "${allowed.size} app(s) · ${if (fg != null && fg.packageName in allowed) "este está na lista" else "este NÃO está na lista"}",
                     "Mandado ao Discord: " + (current?.name ?: app?.label ?: "nada") +
                         if (naLista == null && app != null) " (mantido depois de sair do app)" else "",
-                    "Deep Presence: " + (current?.source ?: if (prefs.deepPresence) "sem dados detalhados" else "desligado"),
+                    "Deep Presence: " + (current?.source ?: when {
+                        !prefs.deepPresence -> "desligado"
+                        !detailed -> "somente nome do app"
+                        pkg == "com.roblox.client" -> engine.robloxDiag
+                        missingMedia -> engine.mediaDiag
+                        else -> "sem dados detalhados"
+                    }),
+                    "Acesso à mídia: " + if (MediaReader.hasAccess(this@PresenceService)) "autorizado" else "FALTANDO",
+                    "Serviço de mídia: " + if (RpmNotificationListener.connected()) "conectado" else "desconectado",
                 )
                 if (chave != last || seeked) {
                     last = chave
@@ -362,7 +373,7 @@ class PresenceService : Service() {
                     renovarEm = android.os.SystemClock.elapsedRealtime() + 180_000L
                     _detected.value = current?.let { it.details ?: it.name } ?: app?.label
                     iconeJob?.cancel()
-                    if (app == null) {
+                    if (app == null || missingMedia) {
                         _autoActivity.value = null
                         gw.setPresence(null)
                     } else {
@@ -381,12 +392,13 @@ class PresenceService : Service() {
                             buttons = current?.publicLink?.let { listOf((if (current.type == 0) "Página do jogo" else "Ver mídia") to it) } ?: emptyList(),
                         )
                         // Send the real activity at once; resolve public artwork independently.
-                        val pronto = icones[assetKey]
+                        // Local Discord accepts public HTTPS artwork directly.
+                        val pronto = if (token == TokenStore.LOCAL && current != null) current.artwork else icones[assetKey]
                         val inicial = presenca(pronto)
                         ativa.set(inicial)
                         _autoActivity.value = inicial
                         gw.setPresence(inicial)
-                        if (token != null && (current == null || current.artwork != null) && !icones.containsKey(assetKey) &&
+                        if (token != null && current == null && !icones.containsKey(assetKey) &&
                             (falhasIcone[assetKey] ?: 0L) <= android.os.SystemClock.elapsedRealtime()) {
                             iconeJob = launch {
                                 val ref = try {

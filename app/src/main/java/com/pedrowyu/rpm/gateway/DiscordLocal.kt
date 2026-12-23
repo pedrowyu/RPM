@@ -149,7 +149,7 @@ class DiscordLocal(
         // Igual ao Lyner no modo sem login: nome no título do card e
         // instance=false; a capa vai por link https direto no large_image.
         val o = JSONObject().put("type", a.type).put("name", a.name.take(128))
-            .put("status_display_type", 1)
+            .put("status_display_type", if (a.type in listOf(2, 3) && !a.details.isNullOrBlank()) 2 else 0)
             .put("instance", false)
         a.details?.let { o.put("details", it.take(128)) }
         a.state?.let { o.put("state", it.take(128)) }
