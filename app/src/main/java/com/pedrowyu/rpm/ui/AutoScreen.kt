@@ -126,6 +126,21 @@ fun AutoScreen(onBack: () -> Unit) {
                         Text("Opcional: envia títulos de mídias compatíveis ao AniList, TVmaze, iTunes ou Deezer para buscar capas.",
                             style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
                     }
+                    if (deep) {
+                        var bridge by remember { mutableStateOf(com.pedrowyu.rpm.data.Prefs(context).gameBridge) }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Game Bridge", modifier = Modifier.weight(1f))
+                            Switch(checked = bridge, onCheckedChange = {
+                                bridge = it
+                                com.pedrowyu.rpm.data.Prefs(context).gameBridge = it
+                                if (!it) com.pedrowyu.rpm.data.GamePresenceBridge.store.clear()
+                            })
+                        }
+                        Text("Recebe mapa, modo e progresso de jogos que integram o RPM. Selecione os jogos abaixo.",
+                            style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
+                        if (bridge && selectedCount == 0) Text("Escolha pelo menos um jogo.",
+                            color = RpmColors.Gold, style = MaterialTheme.typography.bodySmall)
+                    }
                     if (deep && !mediaAccess) {
                         GhostButton("Permitir acesso à mídia", { context.startActivity(com.pedrowyu.rpm.data.MediaReader.settingsIntent()) }, Modifier.fillMaxWidth())
                     }

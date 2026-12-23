@@ -186,6 +186,7 @@ class PresenceService : Service() {
         _media.value = isMedia
         _roblox.value = isRoblox
         autoJob?.cancel()
+        com.pedrowyu.rpm.data.GamePresenceBridge.store.clear()
         when {
             isAuto -> startAutoLoop(gw)
             isRoblox -> startRobloxLoop(gw)
@@ -262,6 +263,9 @@ class PresenceService : Service() {
                 if (app == null) ultimoApp = null
                 val pkg = app?.packageName
                 val elapsed = android.os.SystemClock.elapsedRealtime()
+                if (!prefs.deepPresence || !prefs.gameBridge || !usageAllowed) {
+                    com.pedrowyu.rpm.data.GamePresenceBridge.store.clear()
+                }
                 if (pkg != lastApp || !prefs.deepPresence) {
                     robloxJob?.cancel()
                     robloxResult.set(null)
@@ -286,7 +290,7 @@ class PresenceService : Service() {
                         }
                         detail = robloxResult.get()
                     } else {
-                        detail = engine.media(naLista.packageName)
+                        detail = engine.game(naLista) ?: engine.media(naLista.packageName)
                     }
                 } else if (!transparente) {
                     // A held app name is safe, but don't keep publishing old media.
@@ -295,6 +299,9 @@ class PresenceService : Service() {
                     nextRoblox = 0L
                     detail = null
                 }
+                if (detail?.source == "Game Bridge" &&
+                    (app == null || !prefs.gameBridge || app.packageName !in allowed ||
+                        com.pedrowyu.rpm.data.GamePresenceBridge.store.get(app.packageName) == null)) detail = null
                 // Network enrichment is optional, asynchronous and associated
                 // with the precise media identity. Never replace a newer track.
                 val hint = detail?.catalog
@@ -776,6 +783,7 @@ class PresenceService : Service() {
     }
 
     override fun onDestroy() {
+        com.pedrowyu.rpm.data.GamePresenceBridge.store.clear()
         runCatching { if (wakeLock.isHeld) wakeLock.release() }
         autoJob?.cancel()
         gateway?.close()

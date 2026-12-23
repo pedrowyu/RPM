@@ -70,6 +70,10 @@ class Prefs(context: Context) {
         get() = p.getBoolean("activity_catalogs", false)
         set(v) = p.edit().putBoolean("activity_catalogs", v).apply()
 
+    var gameBridge: Boolean
+        get() = p.getBoolean("game_bridge", false)
+        set(v) = p.edit().putBoolean("game_bridge", v).apply()
+
     var selectedApps: Set<String>
         get() = p.getStringSet("auto_apps", emptySet())?.toSet() ?: emptySet()
         set(v) = p.edit().putStringSet("auto_apps", v).apply()

@@ -70,6 +70,8 @@ object I18n {
 
     private val EN = mapOf(
         "Mostrar atividade detalhada" to "Show detailed activity",
+        "Recebe mapa, modo e progresso de jogos que integram o RPM. Selecione os jogos abaixo." to "Receives map, mode and progress from games that integrate RPM. Select games below.",
+        "Escolha pelo menos um jogo." to "Select at least one game.",
         "Buscar capas e metadados" to "Look up artwork and metadata",
         "Opcional: envia títulos de mídias compatíveis ao AniList, TVmaze, iTunes ou Deezer para buscar capas." to "Optional: sends compatible media titles to AniList, TVmaze, iTunes or Deezer to find artwork.",
         "Mostra a mídia do app aberto e o jogo do Roblox vinculado. Sem dados, mostra só o nome do app." to "Shows media from the open app and the linked Roblox game. Without data, only the app name is shown.",
