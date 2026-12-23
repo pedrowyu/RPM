@@ -56,6 +56,15 @@ class ActivityEngine(context: Context) {
         )
     }
 
+    fun game(fg: AppDetector.Foreground): Detail? {
+        val prefs = Prefs(app)
+        if (!prefs.deepPresence || !prefs.gameBridge || fg.packageName !in prefs.selectedApps) return null
+        val r = GamePresenceBridge.store.get(fg.packageName) ?: return null
+        return Detail(identity = "game|${fg.packageName}|${r.session.orEmpty()}", name = fg.label,
+            type = 0, details = r.details, state = r.state, artwork = null,
+            label = fg.label, source = "Game Bridge")
+    }
+
     fun media(pkg: String): Detail? {
         val m = reader.active(MediaReader.Kind.ANY, packageName = pkg, includeNotificationText = false) ?: return null
         if (m.title.isBlank() || m.title.equals(m.appLabel, true)) return null
