@@ -70,6 +70,8 @@ object I18n {
 
     private val EN = mapOf(
         "Mostrar atividade detalhada" to "Show detailed activity",
+        "Buscar capas e metadados" to "Look up artwork and metadata",
+        "Opcional: envia títulos de mídias compatíveis ao AniList, TVmaze, iTunes ou Deezer para buscar capas." to "Optional: sends compatible media titles to AniList, TVmaze, iTunes or Deezer to find artwork.",
         "Mostra a mídia do app aberto e o jogo do Roblox vinculado. Sem dados, mostra só o nome do app." to "Shows media from the open app and the linked Roblox game. Without data, only the app name is shown.",
         "Não lê conversas nem mostra IDs de servidores privados. Você escolhe os apps abaixo." to "Does not read conversations or show private server IDs. Choose apps below.",
         "Permitir acesso à mídia" to "Allow media access",

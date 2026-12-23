@@ -114,6 +114,18 @@ fun AutoScreen(onBack: () -> Unit) {
                         style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
                     Text("Não lê conversas nem mostra IDs de servidores privados. Você escolhe os apps abaixo.",
                         style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
+                    if (deep) {
+                        var catalogs by remember { mutableStateOf(com.pedrowyu.rpm.data.Prefs(context).activityCatalogs) }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Buscar capas e metadados", modifier = Modifier.weight(1f))
+                            Switch(checked = catalogs, onCheckedChange = {
+                                catalogs = it
+                                com.pedrowyu.rpm.data.Prefs(context).activityCatalogs = it
+                            })
+                        }
+                        Text("Opcional: envia títulos de mídias compatíveis ao AniList, TVmaze, iTunes ou Deezer para buscar capas.",
+                            style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
+                    }
                     if (deep && !mediaAccess) {
                         GhostButton("Permitir acesso à mídia", { context.startActivity(com.pedrowyu.rpm.data.MediaReader.settingsIntent()) }, Modifier.fillMaxWidth())
                     }

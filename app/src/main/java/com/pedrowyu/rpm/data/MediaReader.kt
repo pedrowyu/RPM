@@ -225,7 +225,8 @@ class MediaReader(private val context: Context) {
         /** O acesso a notificações é o que libera as sessões de mídia. */
         fun hasAccess(context: Context): Boolean {
             val flat = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
-            return flat?.contains(context.packageName) == true
+            val component = ComponentName(context, RpmNotificationListener::class.java)
+            return flat.orEmpty().split(':').any { ComponentName.unflattenFromString(it) == component }
         }
 
         fun settingsIntent() = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
