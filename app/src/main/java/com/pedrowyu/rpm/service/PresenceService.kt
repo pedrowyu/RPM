@@ -280,6 +280,9 @@ class PresenceService : Service() {
                     }
                 } else if (!transparente) {
                     // A held app name is safe, but don't keep publishing old media.
+                    robloxJob?.cancel()
+                    robloxResult.set(null)
+                    nextRoblox = 0L
                     detail = null
                 }
                 val current = detail
@@ -321,7 +324,7 @@ class PresenceService : Service() {
                         gw.setPresence(null)
                     } else {
                         val inicio = if (game != null) gameSince else appSince
-                        val assetKey = current?.artwork ?: app.packageName
+                        val assetKey = if (current == null) "app|${app.packageName}" else "detail|${current.artwork.orEmpty()}"
                         fun presenca(img: String?) = RpcActivity(
                             name = (current?.name ?: app.label).take(128),
                             type = current?.type ?: 0,
@@ -339,7 +342,7 @@ class PresenceService : Service() {
                         val inicial = presenca(pronto)
                         ativa.set(inicial)
                         gw.setPresence(inicial)
-                        if (token != null && !icones.containsKey(assetKey)) {
+                        if (token != null && (current == null || current.artwork != null) && !icones.containsKey(assetKey)) {
                             iconeJob = launch {
                                 val ref = try {
                                     if (appId == null) appId = DiscordApi.ensureAppId(token, prefs.appId).also { prefs.appId = it }

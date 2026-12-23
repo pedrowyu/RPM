@@ -43,15 +43,17 @@ class ActivityEngine(context: Context) {
         val m = reader.active(MediaReader.Kind.ANY, packageName = pkg, includeNotificationText = false) ?: return null
         if (m.title.isBlank() || m.title.equals(m.appLabel, true)) return null
         val video = MediaReader.ehVideo(pkg)
+        val episode = if (video) episodeTitle(m.title) else null
         val speed = m.playbackSpeed.takeIf { it.isFinite() && it > 0f } ?: 1f
         val position = if (m.durationMs > 0) m.positionMs.coerceIn(0L, m.durationMs) else m.positionMs.coerceAtLeast(0L)
         return Detail(
             identity = "media|${m.trackKey}|${m.mediaId.orEmpty()}",
-            name = m.appLabel,
+            name = episode?.series ?: m.appLabel,
             type = if (video) 3 else 2,
-            details = m.title,
-            state = if (!m.playing) "Pausado" else m.artist?.takeIf { it.isNotBlank() && it != m.title }
-                ?: m.album?.takeIf { it.isNotBlank() && it != m.title },
+            details = episode?.detail ?: m.title,
+            state = if (!m.playing) "Pausado" else if (episode != null) m.appLabel else
+                m.artist?.takeIf { it.isNotBlank() && it != m.title }
+                    ?: m.album?.takeIf { it.isNotBlank() && it != m.title },
             artwork = publicArtwork(m.artUrl),
             label = m.album?.takeIf { it.isNotBlank() } ?: m.appLabel,
             source = "MediaSession",
@@ -101,6 +103,27 @@ class ActivityEngine(context: Context) {
     }
 
     companion object {
+        data class Episode(val series: String, val detail: String)
+
+        // Only split explicitly labelled episode numbers. A number in a film
+        // title is not evidence of a season or episode.
+        private val seasonEpisode = Regex("""(?i)^(.+?)\s+[-–—|]\s*(?:S|T)\s*(\d{1,3})\s*[: ]?\s*E\s*(\d{1,4})(?:\s*[-–—|:]\s*(.+))?$""")
+        private val episodeOnly = Regex("""(?i)^(.+?)\s+[-–—|]\s*(?:ep\.?|epis[oó]dio|episode)\s*(\d{1,4})(?:\s*[-–—|:]\s*(.+))?$""")
+
+        fun episodeTitle(title: String): Episode? {
+            seasonEpisode.matchEntire(title.trim())?.let { m ->
+                val (series, season, episode, rest) = m.destructured
+                val detail = "S" + season.toInt() + "E" + episode.toInt() + rest.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
+                return Episode(series.trim(), detail)
+            }
+            episodeOnly.matchEntire(title.trim())?.let { m ->
+                val (series, episode, rest) = m.destructured
+                val detail = "EP " + episode.toInt() + rest.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
+                return Episode(series.trim(), detail)
+            }
+            return null
+        }
+
         /** Only public artwork CDNs; don't forward arbitrary signed or local URLs. */
         fun publicArtwork(url: String?): String? {
             if (url.isNullOrBlank()) return null
