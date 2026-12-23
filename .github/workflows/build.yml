@@ -50,9 +50,28 @@ jobs:
           set -euo pipefail
           [ -n "${RPM_KEYSTORE_PATH:-}" ] || { echo "::error::Chave oficial obrigatoria"; exit 1; }
           signer=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
-          expected=$(keytool -exportcert -keystore "$RPM_KEYSTORE_PATH" -alias "$RPM_KEY_ALIAS" -storepass:env RPM_KEYSTORE_PASSWORD | sha256sum | awk '{print $1}')
-          actual=$("$signer" verify --print-certs RPM.apk | awk '/Signer #1 certificate SHA-256 digest:/ {print $NF; exit}')
-          [ -n "$actual" ] && [ "$actual" = "$expected" ] || { echo "::error::Assinatura invalida"; exit 1; }
+          export LC_ALL=C
+          # The shipped stable APK is the trust anchor for an in-place update.
+          digest() {
+            local report
+            report=$("$signer" verify --print-certs "$1") || return 1
+            printf '%s\n' "$report" | awk 'tolower($0) ~ /^signer #[0-9]+ certificate sha-256 digest:/ {print tolower($NF)}'
+          }
+          stable=$(digest site/RPM.apk)
+          actual=$(digest RPM.apk)
+          [[ "$stable" =~ ^[a-f0-9]{64}$ ]] || { echo "::error::Certificado do APK estavel nao identificado"; exit 1; }
+          if [ "$actual" != "$stable" ]; then
+            # Only re-sign with the configured key if its public certificate
+            # matches the existing stable release; never change the trust anchor.
+            keytool -exportcert -keystore "$RPM_KEYSTORE_PATH" -alias "$RPM_KEY_ALIAS" -storepass:env RPM_KEYSTORE_PASSWORD -file "$RUNNER_TEMP/rpm-cert.der"
+            expected=$(sha256sum "$RUNNER_TEMP/rpm-cert.der" | awk '{print tolower($1)}')
+            [ "$expected" = "$stable" ] || { echo "::error::Chave configurada difere do APK estavel"; exit 1; }
+            "$signer" sign --ks "$RPM_KEYSTORE_PATH" --ks-key-alias "$RPM_KEY_ALIAS" --ks-pass env:RPM_KEYSTORE_PASSWORD --key-pass env:RPM_KEY_PASSWORD --out RPM-resigned.apk RPM.apk
+            actual=$(digest RPM-resigned.apk)
+            [ "$actual" = "$stable" ] || { echo "::error::Assinatura apos assinar novamente nao corresponde"; exit 1; }
+            mv RPM-resigned.apk RPM.apk
+          fi
+          echo "Assinatura do preview corresponde a versao estavel."
           tag="rpm-4.0-preview-${GITHUB_SHA:0:12}"
           cp RPM.apk RPM-4.0-preview.apk
           gh release create "$tag" RPM-4.0-preview.apk --draft --prerelease --target "$GITHUB_SHA" --title "RPM 4.0 - Preview" --notes "APK de teste. Versao interna 3.1.2. Commit: $GITHUB_SHA" --repo "$GITHUB_REPOSITORY"
