@@ -159,8 +159,11 @@ fun AutoScreen(onBack: () -> Unit) {
                         if (bridge && selectedCount == 0) Text("Escolha pelo menos um jogo.",
                             color = RpmColors.Gold, style = MaterialTheme.typography.bodySmall)
                     }
-                    if (deep && !mediaAccess) {
-                        GhostButton("Permitir acesso à mídia", { context.startActivity(com.pedrowyu.rpm.data.MediaReader.settingsIntent()) }, Modifier.fillMaxWidth())
+                    if (deep) {
+                        Text(if (mediaAccess) "Acesso à mídia autorizado" else "Acesso à mídia necessário para títulos, artistas e vídeos.",
+                            color = if (mediaAccess) RpmColors.Muted else RpmColors.Danger,
+                            style = MaterialTheme.typography.bodySmall)
+                        GhostButton("Configurar acesso à mídia", { context.startActivity(com.pedrowyu.rpm.data.MediaReader.settingsIntent()) }, Modifier.fillMaxWidth())
                     }
                 }
 

@@ -3,6 +3,7 @@ package com.pedrowyu.rpm.service
 import android.app.Notification
 import android.graphics.Bitmap
 import android.graphics.drawable.Icon
+import android.media.session.MediaSession
 import android.service.notification.NotificationListenerService
 
 /**
@@ -17,6 +18,24 @@ class RpmNotificationListener : NotificationListenerService() {
 
     companion object {
         @Volatile private var instancia: RpmNotificationListener? = null
+
+        data class MediaCard(val token: MediaSession.Token, val title: String?, val artist: String?)
+
+        fun connected(): Boolean = instancia != null
+
+        /** Only notifications carrying a real media session, never chat or ordinary notifications. */
+        @Suppress("DEPRECATION")
+        fun mediaCards(pkg: String): List<MediaCard> = runCatching {
+            val l = instancia ?: return emptyList()
+            l.activeNotifications.filter { it.packageName == pkg }.mapNotNull { sbn ->
+                val extras = sbn.notification.extras
+                val token = extras.getParcelable<MediaSession.Token>(Notification.EXTRA_MEDIA_SESSION)
+                    ?: return@mapNotNull null
+                MediaCard(token,
+                    extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim()?.ifBlank { null },
+                    extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim()?.ifBlank { null })
+            }
+        }.getOrDefault(emptyList())
 
         /** Textos das notificações ativas do pacote (título, texto, subtexto…). */
         fun textos(pkg: String): List<String> = runCatching {

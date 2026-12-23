@@ -10,6 +10,9 @@ import kotlinx.coroutines.CancellationException
 class ActivityEngine(context: Context) {
     private val app = context.applicationContext
     private val reader = MediaReader(app)
+    val mediaDiag: String get() = reader.diag
+    @Volatile var robloxDiag = "ainda não consultado"
+        private set
     private var robloxUser: Long? = null
     private var robloxSession: String? = null
 
@@ -67,12 +70,13 @@ class ActivityEngine(context: Context) {
     }
 
     fun media(pkg: String): Detail? {
-        val m = reader.active(MediaReader.Kind.ANY, packageName = pkg, includeNotificationText = false) ?: return null
-        if (m.title.isBlank() || m.title.equals(m.appLabel, true)) return null
+        val m = reader.foregroundMedia(pkg) ?: return null
         val video = MediaReader.ehVideo(pkg)
+        val hasTitle = m.title.isNotBlank() && !m.title.equals(m.appLabel, true)
         val episode = if (video) episodeTitle(m.title) else null
         val ytId = if (video && YouTubeThumb.ehYouTube(pkg)) videoId(m.mediaId, m.mediaUri) else null
         val hint = when {
+            !hasTitle -> null
             video && MediaReader.ehAnime(pkg) && episode != null -> CatalogHint("anime", episode.series)
             video && episode != null && isFilmApp(pkg) -> CatalogHint("series", episode.series, season = episode.season, episode = episode.number)
             video && isFilmApp(pkg) -> CatalogHint("film", m.title)
@@ -85,13 +89,13 @@ class ActivityEngine(context: Context) {
             identity = "media|${m.trackKey}|${m.mediaId.orEmpty()}",
             name = episode?.series ?: m.appLabel,
             type = if (video) 3 else 2,
-            details = episode?.detail ?: m.title,
-            state = if (!m.playing) "Pausado" else if (episode != null) m.appLabel else
+            details = episode?.detail ?: m.title.takeIf { hasTitle },
+            state = if (!hasTitle) "Título indisponível" else if (!m.playing) "Pausado" else if (episode != null) m.appLabel else
                 m.artist?.takeIf { it.isNotBlank() && it != m.title }
                     ?: m.album?.takeIf { it.isNotBlank() && it != m.title },
             artwork = publicArtwork(m.artUrl) ?: ytId?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" },
             label = m.album?.takeIf { it.isNotBlank() } ?: m.appLabel,
-            source = "MediaSession",
+            source = m.source,
             playing = m.playing,
             positionMs = position,
             durationMs = m.durationMs,
@@ -128,8 +132,15 @@ class ActivityEngine(context: Context) {
 
     /** Only the already-linked Roblox account; never publish a private server ID. */
     suspend fun roblox(): Detail? {
-        val cookie = RobloxApi.store(app).get() ?: return null
-        if (!Prefs(app).robloxDetail) return null
+        val cookie = RobloxApi.store(app).get() ?: run {
+            robloxDiag = "conta Roblox não vinculada"
+            return null
+        }
+        if (!Prefs(app).robloxDetail) {
+            robloxDiag = "detalhes do Roblox desligados"
+            return null
+        }
+        robloxDiag = "consultando experiência"
         return try {
             if (cookie != robloxSession || robloxUser == null) {
                 robloxUser = RobloxApi.eu(cookie).id
@@ -137,13 +148,20 @@ class ActivityEngine(context: Context) {
             }
             val user = robloxUser ?: return null
             val presence = RobloxApi.presenca(cookie, user)
-            if (!presence.emJogo) return null
+            if (!presence.emJogo) {
+                robloxDiag = "Roblox não informou uma experiência ativa"
+                return null
+            }
             val universe = presence.universeId ?: presence.placeId?.let { RobloxApi.universoDoLugar(it) }
             val game = universe?.let { RobloxApi.jogo(it, cookie, presence.local) }
             val title = game?.nome?.takeIf { it != "Roblox" }
                 ?: presence.local?.takeIf { it.isNotBlank() && !it.startsWith("[") &&
                     !it.contains("UNAVAILABLE", true) && !it.contains("UNKNOWN", true) }
-                ?: return null
+                ?: run {
+                    robloxDiag = "nome da experiência indisponível"
+                    return null
+                }
+            robloxDiag = "experiência identificada"
             Detail(
                 identity = "roblox|${presence.placeId ?: universe ?: title}",
                 name = title,
@@ -160,6 +178,7 @@ class ActivityEngine(context: Context) {
         } catch (e: Exception) {
             robloxUser = null
             robloxSession = null
+            robloxDiag = if (e is RobloxApi.SessaoInvalida) "sessão Roblox expirada" else "falha na consulta Roblox"
             null
         }
     }
@@ -178,6 +197,10 @@ class ActivityEngine(context: Context) {
         )
         private fun isFilmApp(pkg: String) = pkg in knownFilmApps
         private fun isMusicApp(pkg: String) = pkg in knownMusicApps
+
+        /** Don't report opening a known media app as playing a game. */
+        fun isKnownMediaApp(pkg: String): Boolean = isMusicApp(pkg) || isFilmApp(pkg) ||
+            MediaReader.ehVideo(pkg) || pkg.contains("music", true) || pkg == "com.lyner.app"
 
         internal fun sameTitle(a: String, b: String): Boolean {
             fun normalize(s: String): String = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD)

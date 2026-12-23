@@ -42,6 +42,7 @@ class MediaReader(private val context: Context) {
         /** Todos os outros textos que o app mandou (campos da sessão, fila, notificação). */
         val textos: List<String> = emptyList(),
         val playbackSpeed: Float = 1f,
+        val source: String = "MediaSession",
     ) {
         /** Identifica a faixa (sem o tempo), para saber quando mudou de verdade. */
         val trackKey: String get() = "$pkg|$title|$artist"
@@ -52,6 +53,64 @@ class MediaReader(private val context: Context) {
     /** Última explicação de por que não há mídia, para mostrar na tela. */
     var diag: String = "ainda não verificado"
         private set
+
+    /**
+     * Auto mode: use only sessions belonging to the selected app and, when
+     * needed, the matching media notification. No arbitrary notification text.
+     */
+    fun foregroundMedia(pkg: String): Playing? {
+        if (!hasAccess(context)) {
+            diag = "acesso às notificações de mídia não autorizado"
+            return null
+        }
+        return try {
+            val cards = RpmNotificationListener.mediaCards(pkg)
+            val msm = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
+            val component = ComponentName(context, RpmNotificationListener::class.java)
+            val active = runCatching { msm.getActiveSessions(component) }.getOrDefault(emptyList())
+            val fromCards = cards.mapNotNull { card -> runCatching { MediaController(context, card.token) }.getOrNull() }
+            val sessions = (active + fromCards).filter { it.packageName == pkg }.distinctBy { it.sessionToken }
+            val candidates = sessions.mapNotNull { c ->
+                val state = c.playbackState ?: return@mapNotNull null
+                if (state.state !in listOf(PlaybackState.STATE_PLAYING, PlaybackState.STATE_PAUSED, PlaybackState.STATE_BUFFERING)) return@mapNotNull null
+                val md = c.metadata
+                val card = cards.firstOrNull { it.token == c.sessionToken }
+                val appLabel = label(pkg)
+                val sessionTitle = listOf(md?.getString(MediaMetadata.METADATA_KEY_TITLE),
+                    md?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE), md?.description?.title?.toString())
+                    .firstOrNull { !it.isNullOrBlank() && !it.equals(appLabel, true) }
+                val title = sessionTitle ?: card?.title?.takeUnless { it.equals(appLabel, true) }
+                val artist = listOf(md?.getString(MediaMetadata.METADATA_KEY_ARTIST),
+                    md?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST),
+                    md?.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE), card?.artist)
+                    .firstOrNull { !it.isNullOrBlank() && it != title }
+                Playing(pkg = pkg, appLabel = appLabel, title = title ?: appLabel, artist = artist,
+                    album = md?.getString(MediaMetadata.METADATA_KEY_ALBUM),
+                    durationMs = md?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.coerceAtLeast(0L) ?: 0L,
+                    positionMs = posicaoAtual(state), playing = state.state == PlaybackState.STATE_PLAYING,
+                    art = null, artUrl = md?.let(::capaUrl),
+                    mediaId = md?.getString(MediaMetadata.METADATA_KEY_MEDIA_ID),
+                    mediaUri = md?.getString("android.media.metadata.MEDIA_URI"),
+                    playbackSpeed = state.playbackSpeed,
+                    source = if (sessionTitle != null) "MediaSession" else if (title != null) "Notificação de mídia" else "Reprodução sem título")
+            }
+            val best = candidates.sortedWith(compareByDescending<Playing> { it.playing }
+                .thenByDescending { it.title != it.appLabel }).firstOrNull()
+            diag = when {
+                best != null -> best.source
+                !RpmNotificationListener.connected() -> "serviço de notificações ainda não conectado"
+                sessions.isEmpty() -> "nenhuma sessão de mídia deste app"
+                else -> "sessão sem reprodução ativa ou pausada"
+            }
+            best
+        } catch (e: SecurityException) {
+            diag = "Android bloqueou o acesso à sessão de mídia"
+            null
+        } catch (e: Exception) {
+            diag = "falha ao ler sessão: " + e.javaClass.simpleName
+            null
+        }
+    }
 
     fun active(kind: Kind = Kind.ANY, packageName: String? = null, includeNotificationText: Boolean = true): Playing? {
         return try {
