@@ -30,6 +30,7 @@ fun AutoScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val auto by PresenceService.auto.collectAsState()
     val detected by PresenceService.detected.collectAsState()
+    val preview by PresenceService.autoActivity.collectAsState()
     val status by PresenceService.status.collectAsState()
     val imageError by PresenceService.imageError.collectAsState()
     val diag by PresenceService.autoDiag.collectAsState()
@@ -93,6 +94,79 @@ fun AutoScreen(onBack: () -> Unit) {
                     }
                 }
 
+                if (auto) {
+                    preview?.let { activity ->
+                        SectionCard("Prévia da atividade") {
+                            Text("Prévia local do último status enviado; não confirma a exibição no Discord.",
+                                style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
+                            ActivityPreviewCard(
+                                user = null, type = activity.type, name = activity.name,
+                                details = activity.details.orEmpty(), state = activity.state.orEmpty(),
+                                showTime = activity.startTimestamp != null || activity.endTimestamp != null,
+                                imagem = activity.largeImage?.takeIf { it.startsWith("https://") },
+                                inicio = activity.startTimestamp, fim = activity.endTimestamp,
+                                botoes = activity.buttons.map { it.first },
+                            )
+                        }
+                    }
+                }
+
+                SectionCard("Deep Presence") {
+                    var deep by remember { mutableStateOf(com.pedrowyu.rpm.data.Prefs(context).deepPresence) }
+                    var mediaAccess by remember { mutableStateOf(com.pedrowyu.rpm.data.MediaReader.hasAccess(context)) }
+                    DisposableEffect(lifecycle) {
+                        val obs = LifecycleEventObserver { _, event ->
+                            if (event == Lifecycle.Event.ON_RESUME) mediaAccess = com.pedrowyu.rpm.data.MediaReader.hasAccess(context)
+                        }
+                        lifecycle.addObserver(obs)
+                        onDispose { lifecycle.removeObserver(obs) }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Mostrar atividade detalhada", modifier = Modifier.weight(1f))
+                        Switch(checked = deep, onCheckedChange = {
+                            deep = it
+                            com.pedrowyu.rpm.data.Prefs(context).deepPresence = it
+                        })
+                    }
+                    Text("Mostra a mídia do app aberto e o jogo do Roblox vinculado. Sem dados, mostra só o nome do app.",
+                        style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
+                    Text("Não lê conversas nem mostra IDs de servidores privados. Você escolhe os apps abaixo.",
+                        style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
+                    if (deep) {
+                        var catalogs by remember { mutableStateOf(com.pedrowyu.rpm.data.Prefs(context).activityCatalogs) }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Buscar capas e metadados", modifier = Modifier.weight(1f))
+                            Switch(checked = catalogs, onCheckedChange = {
+                                catalogs = it
+                                com.pedrowyu.rpm.data.Prefs(context).activityCatalogs = it
+                            })
+                        }
+                        Text("Opcional: envia títulos de mídias compatíveis ao AniList, TVmaze, iTunes ou Deezer para buscar capas.",
+                            style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
+                    }
+                    if (deep) {
+                        var bridge by remember { mutableStateOf(com.pedrowyu.rpm.data.Prefs(context).gameBridge) }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Game Bridge", modifier = Modifier.weight(1f))
+                            Switch(checked = bridge, onCheckedChange = {
+                                bridge = it
+                                com.pedrowyu.rpm.data.Prefs(context).gameBridge = it
+                                if (!it) com.pedrowyu.rpm.data.GamePresenceBridge.store.clear()
+                            })
+                        }
+                        Text("Recebe mapa, modo e progresso de jogos que integram o RPM. Selecione os jogos abaixo.",
+                            style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
+                        if (bridge && selectedCount == 0) Text("Escolha pelo menos um jogo.",
+                            color = RpmColors.Gold, style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (deep) {
+                        Text(if (mediaAccess) "Acesso à mídia autorizado" else "Acesso à mídia necessário para títulos, artistas e vídeos.",
+                            color = if (mediaAccess) RpmColors.Muted else RpmColors.Danger,
+                            style = MaterialTheme.typography.bodySmall)
+                        GhostButton("Configurar acesso à mídia", { context.startActivity(com.pedrowyu.rpm.data.MediaReader.settingsIntent()) }, Modifier.fillMaxWidth())
+                    }
+                }
+
                 SectionCard("Ao sair do app") {
                     var manter by remember { mutableIntStateOf(com.pedrowyu.rpm.data.Prefs(context).autoManter) }
                     Text(
@@ -133,7 +207,7 @@ fun AutoScreen(onBack: () -> Unit) {
                 }
             }
 
-            WarningCard("A detecção mostra o nome do app aberto. Alguns apps aparecem sem ícone por enquanto.")
+            WarningCard("Detalhes dependem dos dados que o aplicativo disponibiliza. Alguns apps podem aparecer sem capa.")
             Spacer(Modifier.height(16.dp))
         }
     }

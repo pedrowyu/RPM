@@ -35,17 +35,67 @@ jobs:
           echo "$RPM_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/rpm-release.jks"
           echo "RPM_KEYSTORE_PATH=$RUNNER_TEMP/rpm-release.jks" >> "$GITHUB_ENV"
       - name: Compilar
-        run: gradle assembleRelease --stacktrace
+        run: gradle testReleaseUnitTest assembleRelease --stacktrace
       - name: Conferir assinatura
         run: |
           APK=app/build/outputs/apk/release/app-release.apk
           if [ -n "$RPM_KEYSTORE_PATH" ]; then echo "Assinado com a chave fixa do RPM"; else echo "::warning::Sem os segredos: assinado com a chave de teste"; fi
           cp "$APK" RPM.apk
-      - uses: actions/upload-artifact@v4
-        with:
-          name: RPM
-          path: RPM.apk
-          retention-days: 7
+      - name: Validar certificado do APK
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/rpm-4.0-activity-engine'
+        shell: bash
+        run: |
+          set -euo pipefail
+          [ -n "${RPM_KEYSTORE_PATH:-}" ] || { echo "::error::Chave oficial obrigatoria"; exit 1; }
+          signer=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+          # Read the verified signing certificates directly using the same
+          # Android apksig library as apksigner, not its human-readable output.
+          jar="$(dirname "$signer")/lib/apksigner.jar"
+          [ -f "$jar" ] || { echo "::error::Biblioteca apksig ausente"; exit 1; }
+          cat > "$RUNNER_TEMP/RpmCert.java" <<'JAVA'
+          import com.android.apksig.ApkVerifier;
+          import java.io.File;
+          import java.security.MessageDigest;
+          import java.util.HexFormat;
+          class RpmCert {
+              public static void main(String[] args) throws Exception {
+                  var result = new ApkVerifier.Builder(new File(args[0])).build().verify();
+                  if (!result.isVerified() || result.getSignerCertificates().size() != 1) {
+                      throw new IllegalStateException("Expected exactly one verified APK signer");
+                  }
+                  var cert = result.getSignerCertificates().get(0);
+                  System.out.println(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(cert.getEncoded())));
+              }
+          }
+          JAVA
+          digest() {
+            java -cp "$jar" "$RUNNER_TEMP/RpmCert.java" "$1"
+          }
+          stable=$(digest site/RPM.apk)
+          actual=$(digest RPM.apk)
+          [[ "$stable" =~ ^[a-f0-9]{64}$ ]] || { echo "::error::Certificado do APK estavel nao identificado"; exit 1; }
+          if [ "$actual" != "$stable" ]; then
+            # Only re-sign with the configured key if its public certificate
+            # matches the existing stable release; never change the trust anchor.
+            keytool -exportcert -keystore "$RPM_KEYSTORE_PATH" -alias "$RPM_KEY_ALIAS" -storepass:env RPM_KEYSTORE_PASSWORD -file "$RUNNER_TEMP/rpm-cert.der"
+            expected=$(sha256sum "$RUNNER_TEMP/rpm-cert.der" | awk '{print tolower($1)}')
+            [ "$expected" = "$stable" ] || { echo "::error::Chave configurada difere do APK estavel"; exit 1; }
+            "$signer" sign --ks "$RPM_KEYSTORE_PATH" --ks-key-alias "$RPM_KEY_ALIAS" --ks-pass env:RPM_KEYSTORE_PASSWORD --key-pass env:RPM_KEY_PASSWORD --out RPM-resigned.apk RPM.apk
+            actual=$(digest RPM-resigned.apk)
+            [ "$actual" = "$stable" ] || { echo "::error::Assinatura apos assinar novamente nao corresponde"; exit 1; }
+            mv RPM-resigned.apk RPM.apk
+          fi
+          echo "Assinatura do APK corresponde a versao estavel."
+      - name: APK de teste (release rascunho)
+        if: github.ref == 'refs/heads/feature/rpm-4.0-activity-engine'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="rpm-4.0-preview-${GITHUB_SHA:0:12}"
+          cp RPM.apk RPM-4.0-preview.apk
+          gh release create "$tag" RPM-4.0-preview.apk --draft --prerelease --target "$GITHUB_SHA" --title "RPM 4.0 - Preview" --notes "APK de teste, nao publicar como estavel. Commit: $GITHUB_SHA" --repo "$GITHUB_REPOSITORY"
       - name: Publicar o APK no site (só quando a versão muda)
         if: github.ref == 'refs/heads/main'
         run: |
@@ -62,3 +112,11 @@ jobs:
           git commit -m "Site: APK $V"
           git push
           echo "APK $V publicado no site"
+      # An optional Actions artifact must not block a verified official release.
+      - uses: actions/upload-artifact@v4
+        if: github.ref != 'refs/heads/feature/rpm-4.0-activity-engine'
+        continue-on-error: true
+        with:
+          name: RPM
+          path: RPM.apk
+          retention-days: 7

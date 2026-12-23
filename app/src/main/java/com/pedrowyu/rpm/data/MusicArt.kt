@@ -23,24 +23,27 @@ object MusicArt {
         }
     }.getOrNull()
 
-    suspend fun capa(titulo: String, artista: String?): String? = withContext(Dispatchers.IO) {
-        val chave = "$titulo|$artista"
+    suspend fun capa(titulo: String, artista: String?, strict: Boolean = false): String? = withContext(Dispatchers.IO) {
+        val chave = "$titulo|$artista|$strict"
         if (cache.containsKey(chave)) return@withContext cache[chave]
         // "LKZ na Voz, Slow GM" -> usa o primeiro artista na busca
         val art = artista?.split(",", "&", " feat", " ft.")?.firstOrNull()?.trim()
+        fun match(name: String, artist: String): Boolean =
+            if (strict) ActivityEngine.sameTitle(name, titulo) && !art.isNullOrBlank() && ActivityEngine.sameTitle(artist, art)
+            else AniList.parecido(name, titulo)
         val termo = URLEncoder.encode(listOfNotNull(art, titulo).joinToString(" "), "UTF-8")
 
         val itunes = get("https://itunes.apple.com/search?term=$termo&entity=song&limit=5&country=BR")
             ?.optJSONArray("results")?.let { r ->
                 (0 until r.length()).map { r.getJSONObject(it) }
-                    .firstOrNull { AniList.parecido(it.optString("trackName"), titulo) }
+                    .firstOrNull { match(it.optString("trackName"), it.optString("artistName")) }
                     ?.optString("artworkUrl100")?.ifBlank { null }
                     ?.replace("100x100bb", "1000x1000bb")
             }
         val achado = itunes ?: get("https://api.deezer.com/search?q=$termo&limit=5")
             ?.optJSONArray("data")?.let { r ->
                 (0 until r.length()).map { r.getJSONObject(it) }
-                    .firstOrNull { AniList.parecido(it.optString("title"), titulo) }
+                    .firstOrNull { match(it.optString("title"), it.optJSONObject("artist")?.optString("name").orEmpty()) }
                     ?.optJSONObject("album")?.optString("cover_xl")?.ifBlank { null }
             }
         cache[chave] = achado

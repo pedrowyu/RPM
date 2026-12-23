@@ -60,6 +60,25 @@ class Prefs(context: Context) {
         get() = p.getString("anime_manual", "").orEmpty()
         set(v) = p.edit().putString("anime_manual", v.trim()).apply()
 
+    /** Explicit opt-in: the old Auto mode only shares app names. */
+    var deepPresence: Boolean
+        get() = p.getBoolean("deep_presence", false)
+        set(v) = p.edit().putBoolean("deep_presence", v).apply()
+
+    /** Opt-in to sending the current media title to supported public catalogs. */
+    var activityCatalogs: Boolean
+        get() = p.getBoolean("activity_catalogs", false)
+        set(v) = p.edit().putBoolean("activity_catalogs", v).apply()
+
+    var gameBridge: Boolean
+        get() = p.getBoolean("game_bridge", false)
+        set(v) = p.edit().putBoolean("game_bridge", v).apply()
+
+    /** Explicit privacy rule: these apps never disclose media or game details. */
+    var basicOnlyApps: Set<String>
+        get() = p.getStringSet("basic_only_apps", emptySet())?.toSet() ?: emptySet()
+        set(v) = p.edit().putStringSet("basic_only_apps", v).apply()
+
     var selectedApps: Set<String>
         get() = p.getStringSet("auto_apps", emptySet())?.toSet() ?: emptySet()
         set(v) = p.edit().putStringSet("auto_apps", v).apply()

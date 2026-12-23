@@ -69,6 +69,18 @@ object I18n {
     )
 
     private val EN = mapOf(
+        "Mostrar atividade detalhada" to "Show detailed activity",
+        "Somente nome do app" to "App name only",
+        "Prévia da atividade" to "Activity preview",
+        "Prévia local do último status enviado; não confirma a exibição no Discord." to "Local preview of the last status sent; does not confirm display in Discord.",
+        "Recebe mapa, modo e progresso de jogos que integram o RPM. Selecione os jogos abaixo." to "Receives map, mode and progress from games that integrate RPM. Select games below.",
+        "Escolha pelo menos um jogo." to "Select at least one game.",
+        "Buscar capas e metadados" to "Look up artwork and metadata",
+        "Opcional: envia títulos de mídias compatíveis ao AniList, TVmaze, iTunes ou Deezer para buscar capas." to "Optional: sends compatible media titles to AniList, TVmaze, iTunes or Deezer to find artwork.",
+        "Mostra a mídia do app aberto e o jogo do Roblox vinculado. Sem dados, mostra só o nome do app." to "Shows media from the open app and the linked Roblox game. Without data, only the app name is shown.",
+        "Não lê conversas nem mostra IDs de servidores privados. Você escolhe os apps abaixo." to "Does not read conversations or show private server IDs. Choose apps below.",
+        "Permitir acesso à mídia" to "Allow media access",
+        "Detalhes dependem dos dados que o aplicativo disponibiliza. Alguns apps podem aparecer sem capa." to "Details depend on the data the app provides. Some apps may show without artwork.",
         // geral
         "Ajustes" to "Settings", "Voltar" to "Back", "Salvar" to "Save", "Cancelar" to "Cancel",
         "Confirmar" to "Confirm", "Continuar" to "Continue", "Apagar" to "Delete", "Limpar" to "Clear",

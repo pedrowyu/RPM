@@ -34,6 +34,7 @@ fun AppPickerScreen(onBack: () -> Unit) {
     var loading by remember { mutableStateOf(true) }
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf(prefs.selectedApps) }
+    var basicOnly by remember { mutableStateOf(prefs.basicOnlyApps) }
 
     LaunchedEffect(Unit) {
         apps = withContext(Dispatchers.IO) { AppDetector(context).installedApps() }
@@ -76,7 +77,21 @@ fun AppPickerScreen(onBack: () -> Unit) {
                 contentPadding = PaddingValues(bottom = 24.dp),
             ) {
                 items(shown, key = { it.packageName }) { app ->
-                    AppRow(app, app.packageName in selected) { toggle(app.packageName) }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        AppRow(app, app.packageName in selected) { toggle(app.packageName) }
+                        if (selected.isEmpty() || app.packageName in selected) {
+                            Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Text("Somente nome do app", Modifier.weight(1f),
+                                    style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
+                                Switch(checked = app.packageName in basicOnly, onCheckedChange = { enabled ->
+                                    basicOnly = if (enabled) basicOnly + app.packageName else basicOnly - app.packageName
+                                    prefs.basicOnlyApps = basicOnly
+                                    if (enabled) com.pedrowyu.rpm.data.GamePresenceBridge.store.remove(app.packageName)
+                                })
+                            }
+                        }
+                    }
                 }
             }
         }

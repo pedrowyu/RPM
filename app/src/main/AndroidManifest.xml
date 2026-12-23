@@ -60,6 +60,9 @@
                 android:value="Mantém a conexão com o Discord para exibir o Rich Presence" />
         </service>
 
+        <!-- Opt-in bound service: validates caller UID and selected package. -->
+        <service android:name=".service.GamePresenceBridgeService" android:exported="true" />
+
         <service
             android:name=".service.RpmNotificationListener"
             android:label="RPM"
