@@ -41,10 +41,8 @@ jobs:
           APK=app/build/outputs/apk/release/app-release.apk
           if [ -n "$RPM_KEYSTORE_PATH" ]; then echo "Assinado com a chave fixa do RPM"; else echo "::warning::Sem os segredos: assinado com a chave de teste"; fi
           cp "$APK" RPM.apk
-      - name: APK de teste (release rascunho)
-        if: github.ref == 'refs/heads/feature/rpm-4.0-activity-engine'
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Validar certificado do APK
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/rpm-4.0-activity-engine'
         shell: bash
         run: |
           set -euo pipefail
@@ -87,16 +85,17 @@ jobs:
             [ "$actual" = "$stable" ] || { echo "::error::Assinatura apos assinar novamente nao corresponde"; exit 1; }
             mv RPM-resigned.apk RPM.apk
           fi
-          echo "Assinatura do preview corresponde a versao estavel."
+          echo "Assinatura do APK corresponde a versao estavel."
+      - name: APK de teste (release rascunho)
+        if: github.ref == 'refs/heads/feature/rpm-4.0-activity-engine'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
           tag="rpm-4.0-preview-${GITHUB_SHA:0:12}"
           cp RPM.apk RPM-4.0-preview.apk
-          gh release create "$tag" RPM-4.0-preview.apk --draft --prerelease --target "$GITHUB_SHA" --title "RPM 4.0 - Preview" --notes "APK de teste. Versao interna 3.1.2. Commit: $GITHUB_SHA" --repo "$GITHUB_REPOSITORY"
-      - uses: actions/upload-artifact@v4
-        if: github.ref != 'refs/heads/feature/rpm-4.0-activity-engine'
-        with:
-          name: RPM
-          path: RPM.apk
-          retention-days: 7
+          gh release create "$tag" RPM-4.0-preview.apk --draft --prerelease --target "$GITHUB_SHA" --title "RPM 4.0 - Preview" --notes "APK de teste, nao publicar como estavel. Commit: $GITHUB_SHA" --repo "$GITHUB_REPOSITORY"
       - name: Publicar o APK no site (só quando a versão muda)
         if: github.ref == 'refs/heads/main'
         run: |
@@ -113,3 +112,11 @@ jobs:
           git commit -m "Site: APK $V"
           git push
           echo "APK $V publicado no site"
+      # An optional Actions artifact must not block a verified official release.
+      - uses: actions/upload-artifact@v4
+        if: github.ref != 'refs/heads/feature/rpm-4.0-activity-engine'
+        continue-on-error: true
+        with:
+          name: RPM
+          path: RPM.apk
+          retention-days: 7
