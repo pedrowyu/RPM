@@ -214,8 +214,12 @@ class PresenceService : Service() {
             val robloxResult = java.util.concurrent.atomic.AtomicReference<ActivityEngine.Detail?>(null)
             var robloxJob: Job? = null
             var nextRoblox = 0L
+            var catalogJob: Job? = null
+            var catalogKey: String? = null
+            val catalogResult = java.util.concurrent.atomic.AtomicReference<Pair<String, ActivityEngine.Decoration?>?>(null)
             var appId: String? = null
-            val icones = mutableMapOf<String, String?>()   // pacote -> imagem pronta (null = não achou)
+            val icones = java.util.concurrent.ConcurrentHashMap<String, String>()
+            val falhasIcone = java.util.concurrent.ConcurrentHashMap<String, Long>()
             // Para o diagnóstico (a pessoa volta para o RPM para ver, então guarda o que veio antes).
             var ultimoApp: AppDetector.Foreground? = null   // último app da lista que apareceu
             var fora = 0L                                    // desde quando a pessoa saiu dele
@@ -226,7 +230,8 @@ class PresenceService : Service() {
             val ativa = java.util.concurrent.atomic.AtomicReference<RpcActivity?>(null)
             var renovarEm = 0L
             while (isActive) {
-                val leitura = runCatching { detector.current() }
+                val usageAllowed = AppDetector.hasPermission(this@PresenceService)
+                val leitura = runCatching { if (usageAllowed) detector.current() else null }
                 val fg = leitura.getOrNull()
                 // Lista vazia = qualquer app; com itens, só os escolhidos.
                 val allowed = prefs.selectedApps
@@ -241,7 +246,12 @@ class PresenceService : Service() {
                 } else if (!transparente && fora == 0L) {
                     fora = agora
                 }
+                if (!usageAllowed || ultimoApp?.let { allowed.isNotEmpty() && it.packageName !in allowed } == true) {
+                    ultimoApp = null
+                    fora = 0L
+                }
                 val app = when {
+                    !usageAllowed -> null
                     naLista != null -> naLista
                     ultimoApp == null -> null
                     transparente -> ultimoApp
@@ -285,7 +295,28 @@ class PresenceService : Service() {
                     nextRoblox = 0L
                     detail = null
                 }
-                val current = detail
+                // Network enrichment is optional, asynchronous and associated
+                // with the precise media identity. Never replace a newer track.
+                val hint = detail?.catalog
+                val wantCatalog = prefs.deepPresence && prefs.activityCatalogs && hint != null
+                val wantedKey = if (wantCatalog) detail?.identity else null
+                if (wantedKey != catalogKey) {
+                    catalogJob?.cancel()
+                    catalogKey = null
+                    catalogResult.set(null)
+                    if (wantedKey != null && hint != null && naLista != null) {
+                        catalogKey = wantedKey
+                        catalogJob = launch {
+                            val result = try { engine.decorate(hint) } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
+                            } catch (_: Exception) { null }
+                            if (isActive) catalogResult.set(wantedKey to result)
+                        }
+                    }
+                }
+                val current = detail?.let { d ->
+                    catalogResult.get()?.takeIf { wantedKey != null && it.first == wantedKey }?.second?.applyTo(d) ?: d
+                }
                 val game = current?.takeIf { it.type == 0 }?.identity
                 if (game != lastGame) { gameSince = agora; lastGame = game }
                 val chave = app?.let { listOf<Any?>(it.packageName, current?.key) }
@@ -335,14 +366,15 @@ class PresenceService : Service() {
                             largeImage = img,
                             largeText = (current?.label ?: app.label).take(128),
                             applicationId = if (img != null || current?.publicLink != null) appId ?: DiscordApi.DEFAULT_APP_ID else null,
-                            buttons = current?.publicLink?.let { listOf("Página do jogo" to it) } ?: emptyList(),
+                            buttons = current?.publicLink?.let { listOf((if (current.type == 0) "Página do jogo" else "Ver mídia") to it) } ?: emptyList(),
                         )
                         // Send the real activity at once; resolve public artwork independently.
                         val pronto = icones[assetKey]
                         val inicial = presenca(pronto)
                         ativa.set(inicial)
                         gw.setPresence(inicial)
-                        if (token != null && (current == null || current.artwork != null) && !icones.containsKey(assetKey)) {
+                        if (token != null && (current == null || current.artwork != null) && !icones.containsKey(assetKey) &&
+                            (falhasIcone[assetKey] ?: 0L) <= android.os.SystemClock.elapsedRealtime()) {
                             iconeJob = launch {
                                 val ref = try {
                                     if (appId == null) appId = DiscordApi.ensureAppId(token, prefs.appId).also { prefs.appId = it }
@@ -364,7 +396,14 @@ class PresenceService : Service() {
                                     null
                                 }
                                 if (!isActive) return@launch
-                                icones[assetKey] = ref
+                                if (ref != null) {
+                                    if (icones.size >= 128) icones.clear()
+                                    icones[assetKey] = ref
+                                    falhasIcone.remove(assetKey)
+                                } else {
+                                    if (falhasIcone.size >= 128) falhasIcone.clear()
+                                    falhasIcone[assetKey] = android.os.SystemClock.elapsedRealtime() + 60_000L
+                                }
                                 _imageError.value = if (ref == null) "sem ícone para ${app.label}" else null
                                 if (ref != null && isActive) {
                                     val completa = presenca(ref)

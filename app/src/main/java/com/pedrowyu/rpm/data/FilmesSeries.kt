@@ -28,18 +28,21 @@ object FilmesSeries {
 
     private fun enc(s: String) = URLEncoder.encode(s.trim(), "UTF-8")
 
-    suspend fun buscar(nome: String, serie: Boolean, temporada: Int?, episodio: Int?): Resultado? = withContext(Dispatchers.IO) {
-        val chave = "$nome|$serie|$temporada|$episodio"
+    suspend fun buscar(nome: String, serie: Boolean, temporada: Int?, episodio: Int?, strict: Boolean = false): Resultado? = withContext(Dispatchers.IO) {
+        val chave = "$nome|$serie|$temporada|$episodio|$strict"
         if (cache.containsKey(chave)) return@withContext cache[chave]
-        val r = if (serie) serie(nome, temporada, episodio) ?: filme(nome) else filme(nome) ?: serie(nome, temporada, episodio)
+        val r = if (strict) {
+            if (serie) serie(nome, temporada, episodio, true) else filme(nome, true)
+        } else if (serie) serie(nome, temporada, episodio) ?: filme(nome) else filme(nome) ?: serie(nome, temporada, episodio)
         cache[chave] = r
         r
     }
 
-    private fun serie(nome: String, t: Int?, e: Int?): Resultado? {
+    private fun serie(nome: String, t: Int?, e: Int?, strict: Boolean = false): Resultado? {
         val show = get("https://api.tvmaze.com/singlesearch/shows?q=${enc(nome)}")?.let { runCatching { JSONObject(it) }.getOrNull() }
             ?: return null
         val titulo = show.optString("name").ifBlank { nome }
+        if (strict && !ActivityEngine.sameTitle(show.optString("name"), nome)) return null
         val img = show.optJSONObject("image")?.let { it.optString("original").ifBlank { it.optString("medium") } }?.ifBlank { null }
         val id = show.optInt("id")
         var detalhe = if (t != null && e != null) "T$t:E$e" else null
@@ -52,11 +55,12 @@ object FilmesSeries {
         return Resultado(titulo, img, detalhe, show.optString("url").ifBlank { null }, "série no TVmaze")
     }
 
-    private fun filme(nome: String): Resultado? {
+    private fun filme(nome: String, strict: Boolean = false): Resultado? {
         val arr = get("https://itunes.apple.com/search?term=${enc(nome)}&media=movie&entity=movie&limit=5&country=BR")
             ?.let { runCatching { JSONObject(it).optJSONArray("results") }.getOrNull() } ?: JSONArray()
         val itens = (0 until arr.length()).map { arr.getJSONObject(it) }
-        val f = itens.firstOrNull { AniList.parecido(it.optString("trackName"), nome) } ?: itens.firstOrNull() ?: return null
+        val f = (if (strict) itens.firstOrNull { ActivityEngine.sameTitle(it.optString("trackName"), nome) }
+            else itens.firstOrNull { AniList.parecido(it.optString("trackName"), nome) } ?: itens.firstOrNull()) ?: return null
         val capa = f.optString("artworkUrl100").ifBlank { null }?.replace("100x100bb", "600x600bb")
         val ano = f.optString("releaseDate").take(4).ifBlank { null }
         return Resultado(f.optString("trackName").ifBlank { nome }, capa, listOfNotNull("Filme", ano).joinToString(" · "),

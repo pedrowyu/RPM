@@ -65,6 +65,11 @@ class Prefs(context: Context) {
         get() = p.getBoolean("deep_presence", false)
         set(v) = p.edit().putBoolean("deep_presence", v).apply()
 
+    /** Opt-in to sending the current media title to supported public catalogs. */
+    var activityCatalogs: Boolean
+        get() = p.getBoolean("activity_catalogs", false)
+        set(v) = p.edit().putBoolean("activity_catalogs", v).apply()
+
     var selectedApps: Set<String>
         get() = p.getStringSet("auto_apps", emptySet())?.toSet() ?: emptySet()
         set(v) = p.edit().putStringSet("auto_apps", v).apply()

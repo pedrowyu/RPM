@@ -35,7 +35,7 @@ jobs:
           echo "$RPM_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/rpm-release.jks"
           echo "RPM_KEYSTORE_PATH=$RUNNER_TEMP/rpm-release.jks" >> "$GITHUB_ENV"
       - name: Compilar
-        run: gradle assembleRelease --stacktrace
+        run: gradle testReleaseUnitTest assembleRelease --stacktrace
       - name: Conferir assinatura
         run: |
           APK=app/build/outputs/apk/release/app-release.apk
@@ -45,6 +45,7 @@ jobs:
         with:
           name: RPM
           path: RPM.apk
+          retention-days: 7
       - name: Publicar o APK no site (só quando a versão muda)
         if: github.ref == 'refs/heads/main'
         run: |
