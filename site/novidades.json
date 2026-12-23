@@ -1,5 +1,22 @@
 [
   {
+    "versao": "4.0",
+    "itens": [
+      "Activity Engine: detecção automática de mídia e jogos em um único modo, com prévia ao vivo e diagnóstico de permissões.",
+      "Deep Presence: mostra títulos, artistas, episódios, progresso e capas quando o aplicativo fornece dados compatíveis; busca opcional em catálogos públicos.",
+      "Roblox: tenta identificar a experiência da conta já vinculada. Se o serviço não fornecer dados, mantém o nome Roblox.",
+      "Game Bridge experimental: recebe mapa, modo e progresso dos jogos que implementam a integração local e que você autoriza.",
+      "Controle por aplicativo: opção de mostrar somente o nome, sem detalhes da atividade. Correções na classificação de mídia e suporte ao Android 8."
+    ],
+    "itens_en": [
+      "Activity Engine: unified automatic media and game detection, live preview and permission diagnostics.",
+      "Deep Presence: titles, artists, episodes, playback progress and artwork when compatible app data is available; optional public catalog lookup.",
+      "Roblox: attempts to identify the experience of an already-linked account. Falls back to Roblox if no data is available.",
+      "Experimental Game Bridge: map, mode and progress from games that implement the local integration and that you authorize.",
+      "Per-app controls: show only the app name without activity details. Media classification fixes and Android 8 compatibility."
+    ]
+  },
+  {
     "versao": "3.1",
     "itens": [
       "Modo sem login: corrige a conexão com o app do Discord, que ficava parada em \"Conectando…\".",
