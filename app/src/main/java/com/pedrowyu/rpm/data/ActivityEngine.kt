@@ -58,7 +58,8 @@ class ActivityEngine(context: Context) {
 
     fun game(fg: AppDetector.Foreground): Detail? {
         val prefs = Prefs(app)
-        if (!prefs.deepPresence || !prefs.gameBridge || fg.packageName !in prefs.selectedApps) return null
+        if (!prefs.deepPresence || !prefs.gameBridge || fg.packageName !in prefs.selectedApps ||
+            fg.packageName in prefs.basicOnlyApps) return null
         val r = GamePresenceBridge.store.get(fg.packageName) ?: return null
         return Detail(identity = "game|${fg.packageName}|${r.session.orEmpty()}", name = fg.label,
             type = 0, details = r.details, state = r.state, artwork = null,

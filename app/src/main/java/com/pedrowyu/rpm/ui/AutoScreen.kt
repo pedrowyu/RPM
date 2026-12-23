@@ -30,6 +30,7 @@ fun AutoScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val auto by PresenceService.auto.collectAsState()
     val detected by PresenceService.detected.collectAsState()
+    val preview by PresenceService.autoActivity.collectAsState()
     val status by PresenceService.status.collectAsState()
     val imageError by PresenceService.imageError.collectAsState()
     val diag by PresenceService.autoDiag.collectAsState()
@@ -90,6 +91,23 @@ fun AutoScreen(onBack: () -> Unit) {
                         GradientButton("Ligar detecção", { PresenceService.startAuto(context) }, Modifier.fillMaxWidth(), icon = Icons.Rounded.PlayArrow)
                     } else {
                         GhostButton("Desligar", { PresenceService.stop(context) }, Modifier.fillMaxWidth(), icon = Icons.Rounded.Close)
+                    }
+                }
+
+                if (auto) {
+                    preview?.let { activity ->
+                        SectionCard("Prévia da atividade") {
+                            Text("Prévia local do último status enviado; não confirma a exibição no Discord.",
+                                style = MaterialTheme.typography.bodySmall, color = RpmColors.Muted)
+                            ActivityPreviewCard(
+                                user = null, type = activity.type, name = activity.name,
+                                details = activity.details.orEmpty(), state = activity.state.orEmpty(),
+                                showTime = activity.startTimestamp != null || activity.endTimestamp != null,
+                                imagem = activity.largeImage?.takeIf { it.startsWith("https://") },
+                                inicio = activity.startTimestamp, fim = activity.endTimestamp,
+                                botoes = activity.buttons.map { it.first },
+                            )
+                        }
                     }
                 }
 
