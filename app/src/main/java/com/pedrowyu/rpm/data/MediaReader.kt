@@ -41,6 +41,7 @@ class MediaReader(private val context: Context) {
         val mediaUri: String?,
         /** Todos os outros textos que o app mandou (campos da sessão, fila, notificação). */
         val textos: List<String> = emptyList(),
+        val playbackSpeed: Float = 1f,
     ) {
         /** Identifica a faixa (sem o tempo), para saber quando mudou de verdade. */
         val trackKey: String get() = "$pkg|$title|$artist"
@@ -52,7 +53,7 @@ class MediaReader(private val context: Context) {
     var diag: String = "ainda não verificado"
         private set
 
-    fun active(kind: Kind = Kind.ANY): Playing? {
+    fun active(kind: Kind = Kind.ANY, packageName: String? = null, includeNotificationText: Boolean = true): Playing? {
         return try {
             val msm = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
             val component = ComponentName(context, RpmNotificationListener::class.java)
@@ -61,7 +62,7 @@ class MediaReader(private val context: Context) {
                 diag = "nenhuma sessão de mídia ativa"
                 return null
             }
-            val controllers = todas.filter { aceita(it.packageName, kind) }
+            val controllers = todas.filter { aceita(it.packageName, kind) && (packageName == null || it.packageName == packageName) }
             if (controllers.isEmpty()) {
                 diag = when (kind) {
                     Kind.MUSIC -> "tocando só app de vídeo (${todas.first().packageName})"
@@ -91,16 +92,16 @@ class MediaReader(private val context: Context) {
             }
 
             val state = c.playbackState
-            val (bitmapSessao, url) = capa(md)
+            val (bitmapSessao, url) = if (includeNotificationText) capa(md) else null to capaUrl(md)
             // Sem imagem na sessão, tenta a imagem da notificação de mídia do app.
-            val bitmap = bitmapSessao ?: com.pedrowyu.rpm.service.RpmNotificationListener.imagem(c.packageName)
+            val bitmap = bitmapSessao ?: if (includeNotificationText) RpmNotificationListener.imagem(c.packageName) else null
 
             // Tudo que o app escreveu: campos da sessão, título da fila e notificação.
-            val textos = buildList {
+            val textos = if (includeNotificationText) buildList {
                 md.keySet().forEach { k -> runCatching { md.getString(k) }.getOrNull()?.trim()?.ifBlank { null }?.let { add(it) } }
                 c.queueTitle?.toString()?.trim()?.ifBlank { null }?.let { add(it) }
                 addAll(com.pedrowyu.rpm.service.RpmNotificationListener.textos(c.packageName))
-            }.filter { !it.startsWith("http") && !it.startsWith("content://") && it != title }.distinct()
+            }.filter { !it.startsWith("http") && !it.startsWith("content://") && it != title }.distinct() else emptyList()
             diag = "${controllers.size} sessão(ões) · capa: " + when {
                 url != null -> "link"
                 bitmap != null -> "imagem"
@@ -122,6 +123,7 @@ class MediaReader(private val context: Context) {
                 mediaId = md.getString(MediaMetadata.METADATA_KEY_MEDIA_ID)?.ifBlank { null },
                 mediaUri = md.getString("android.media.metadata.MEDIA_URI")?.ifBlank { null },
                 textos = textos,
+                playbackSpeed = state?.playbackSpeed ?: 1f,
             )
         } catch (e: SecurityException) {
             diag = "sem permissão de notificações"
@@ -137,6 +139,12 @@ class MediaReader(private val context: Context) {
      * endereço (https ou content://). Antes só a imagem pronta era lida, e por isso
      * alguns apps ficavam sem capa.
      */
+    private fun capaUrl(md: MediaMetadata): String? = listOf(
+        MediaMetadata.METADATA_KEY_ALBUM_ART_URI,
+        MediaMetadata.METADATA_KEY_ART_URI,
+        MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI,
+    ).mapNotNull { md.getString(it) }.firstOrNull { it.startsWith("https://") }
+
     private fun capa(md: MediaMetadata): Pair<Bitmap?, String?> {
         val uris = listOf(
             MediaMetadata.METADATA_KEY_ALBUM_ART_URI,

@@ -15,6 +15,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.pedrowyu.rpm.MainActivity
 import com.pedrowyu.rpm.R
+import com.pedrowyu.rpm.data.ActivityEngine
 import com.pedrowyu.rpm.data.AnimeMatch
 import com.pedrowyu.rpm.data.AppDetector
 import com.pedrowyu.rpm.data.COMO_APPS
@@ -202,8 +203,17 @@ class PresenceService : Service() {
         val detector = AppDetector(this)
         val prefs = Prefs(this)
         val token = TokenStore(this).get()
+        val engine = ActivityEngine(this)
         autoJob = scope.launch {
-            var last: String? = null
+            var last: List<Any?>? = null
+            var lastApp: String? = null
+            var lastGame: String? = null
+            var appSince = 0L
+            var gameSince = 0L
+            var detail: ActivityEngine.Detail? = null
+            val robloxResult = java.util.concurrent.atomic.AtomicReference<ActivityEngine.Detail?>(null)
+            var robloxJob: Job? = null
+            var nextRoblox = 0L
             var appId: String? = null
             val icones = mutableMapOf<String, String?>()   // pacote -> imagem pronta (null = não achou)
             // Para o diagnóstico (a pessoa volta para o RPM para ver, então guarda o que veio antes).
@@ -240,7 +250,46 @@ class PresenceService : Service() {
                     else -> null
                 }
                 if (app == null) ultimoApp = null
-                val chave = app?.packageName
+                val pkg = app?.packageName
+                val elapsed = android.os.SystemClock.elapsedRealtime()
+                if (pkg != lastApp || !prefs.deepPresence) {
+                    robloxJob?.cancel()
+                    robloxResult.set(null)
+                    nextRoblox = 0L
+                    detail = null
+                }
+                if (pkg != lastApp) {
+                    appSince = agora
+                    lastApp = pkg
+                    lastGame = null
+                }
+                // Only read the selected foreground app. Opening RPM/Discord keeps
+                // the previous card, without inspecting either app's content.
+                if (prefs.deepPresence && naLista != null) {
+                    if (pkg == "com.roblox.client") {
+                        if (elapsed >= nextRoblox && robloxJob?.isActive != true) {
+                            nextRoblox = elapsed + 15_000
+                            robloxJob = launch {
+                                val result = engine.roblox()
+                                if (isActive) robloxResult.set(result)
+                            }
+                        }
+                        detail = robloxResult.get()
+                    } else {
+                        detail = engine.media(naLista.packageName)
+                    }
+                } else if (!transparente) {
+                    // A held app name is safe, but don't keep publishing old media.
+                    detail = null
+                }
+                val current = detail
+                val game = current?.takeIf { it.type == 0 }?.identity
+                if (game != lastGame) { gameSince = agora; lastGame = game }
+                val chave = app?.let { listOf<Any?>(it.packageName, current?.key) }
+                val oldStart = ativa.get()?.startTimestamp
+                val newStart = current?.start(agora)
+                val seeked = naLista != null && oldStart != null && newStart != null &&
+                    kotlin.math.abs(oldStart - newStart) > 5_000L
                 if (fg != null) {
                     val naLista = allowed.isEmpty() || fg.packageName in allowed
                     ultimoVisto = "${fg.label} (${fg.packageName}) · " + if (naLista) "na lista" else "fora da lista"
@@ -258,51 +307,61 @@ class PresenceService : Service() {
                     "App considerado: " + (fg?.let { "${it.label} (${it.packageName})" } ?: "nenhum (tela inicial, RPM ou sistema)"),
                     "Sua lista: " + if (allowed.isEmpty()) "vazia (vale qualquer app)" else
                         "${allowed.size} app(s) · ${if (fg != null && fg.packageName in allowed) "este está na lista" else "este NÃO está na lista"}",
-                    "Mandado ao Discord: " + (app?.label ?: "nada") +
+                    "Mandado ao Discord: " + (current?.name ?: app?.label ?: "nada") +
                         if (naLista == null && app != null) " (mantido depois de sair do app)" else "",
+                    "Deep Presence: " + (current?.source ?: if (prefs.deepPresence) "sem dados detalhados" else "desligado"),
                 )
-                if (chave != last) {
+                if (chave != last || seeked) {
                     last = chave
                     ativa.set(null)
                     renovarEm = android.os.SystemClock.elapsedRealtime() + 180_000L
-                    _detected.value = app?.label
+                    _detected.value = current?.let { it.details ?: it.name } ?: app?.label
                     iconeJob?.cancel()
                     if (app == null) {
                         gw.setPresence(null)
                     } else {
-                        val inicio = System.currentTimeMillis()
+                        val inicio = if (game != null) gameSince else appSince
+                        val assetKey = current?.artwork ?: app.packageName
                         fun presenca(img: String?) = RpcActivity(
-                            name = app.label,
-                            type = 0,
-                            startTimestamp = inicio,
+                            name = (current?.name ?: app.label).take(128),
+                            type = current?.type ?: 0,
+                            details = current?.details?.take(128),
+                            state = current?.state?.take(128),
+                            startTimestamp = if (current == null || current.type == 0) inicio else current.start(agora),
+                            endTimestamp = current?.end(agora),
                             largeImage = img,
-                            largeText = app.label,
-                            applicationId = if (img != null) appId else null,
+                            largeText = (current?.label ?: app.label).take(128),
+                            applicationId = if (img != null || current?.publicLink != null) appId ?: DiscordApi.DEFAULT_APP_ID else null,
+                            buttons = current?.publicLink?.let { listOf("Página do jogo" to it) } ?: emptyList(),
                         )
-                        // Mostra na hora só com o nome; o ícone entra assim que estiver pronto.
-                        val pronto = icones[app.packageName]
+                        // Send the real activity at once; resolve public artwork independently.
+                        val pronto = icones[assetKey]
                         val inicial = presenca(pronto)
                         ativa.set(inicial)
                         gw.setPresence(inicial)
-                        if (token != null && !icones.containsKey(app.packageName)) {
+                        if (token != null && !icones.containsKey(assetKey)) {
                             iconeJob = launch {
                                 val ref = try {
                                     if (appId == null) appId = DiscordApi.ensureAppId(token, prefs.appId).also { prefs.appId = it }
                                     // Por link primeiro (funciona para qualquer pessoa): catálogo de jogos do
                                     // Discord e Play Store. A imagem do celular só hospeda para o dono do app.
-                                    val link = DiscordCatalog.icone(this@PresenceService, listOf(app.label), 1024)
-                                        ?: GameArt.playIcon(app.packageName)?.let { "$it=s512" }
+                                    val link = current?.artwork ?: if (current == null) {
+                                        DiscordCatalog.icone(this@PresenceService, listOf(app.label), 1024)
+                                            ?: GameArt.playIcon(app.packageName)?.let { "$it=s512" }
+                                    } else null
+                                    // Never upload private media bitmaps. A generic app can keep its existing icon fallback.
                                     link?.let { runCatching { DiscordApi.externalAsset(token, appId!!, it) }.getOrNull() }
-                                        ?: detector.iconPng(app.packageName)?.let { png ->
+                                        ?: if (current == null) detector.iconPng(app.packageName)?.let { png ->
                                             runCatching { DiscordApi.imageRef(token, appId!!, png) }.getOrNull()
-                                        }
+                                        } else null
                                 } catch (e: kotlinx.coroutines.CancellationException) {
                                     throw e
                                 } catch (e: Exception) {
                                     _imageError.value = e.message?.take(120)
                                     null
                                 }
-                                icones[app.packageName] = ref
+                                if (!isActive) return@launch
+                                icones[assetKey] = ref
                                 _imageError.value = if (ref == null) "sem ícone para ${app.label}" else null
                                 if (ref != null && isActive) {
                                     val completa = presenca(ref)
