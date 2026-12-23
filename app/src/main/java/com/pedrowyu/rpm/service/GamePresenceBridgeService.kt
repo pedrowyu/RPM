@@ -29,7 +29,7 @@ class GamePresenceBridgeService : Service() {
         val data = msg.data
         val pkg = data.getString("package") ?: return
         val packages = packageManager.getPackagesForUid(msg.sendingUid)?.toList().orEmpty()
-        if (!GamePresenceStore.authorizedPackage(pkg, packages, prefs.selectedApps)) return
+        if (!GamePresenceStore.authorizedPackage(pkg, packages, prefs.selectedApps) || pkg in prefs.basicOnlyApps) return
         if (pkg == packageName || pkg.startsWith("com.discord") || pkg == "com.roblox.client") return
         if (msg.what == 2) {
             GamePresenceBridge.store.remove(pkg)

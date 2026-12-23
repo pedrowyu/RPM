@@ -70,6 +70,9 @@ object I18n {
 
     private val EN = mapOf(
         "Mostrar atividade detalhada" to "Show detailed activity",
+        "Somente nome do app" to "App name only",
+        "Prévia da atividade" to "Activity preview",
+        "Prévia local do último status enviado; não confirma a exibição no Discord." to "Local preview of the last status sent; does not confirm display in Discord.",
         "Recebe mapa, modo e progresso de jogos que integram o RPM. Selecione os jogos abaixo." to "Receives map, mode and progress from games that integrate RPM. Select games below.",
         "Escolha pelo menos um jogo." to "Select at least one game.",
         "Buscar capas e metadados" to "Look up artwork and metadata",

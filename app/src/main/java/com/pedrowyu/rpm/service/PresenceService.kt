@@ -59,6 +59,8 @@ class PresenceService : Service() {
         /** Passo a passo da detecção automática, mostrado na tela dela. */
         private val _autoDiag = MutableStateFlow<List<String>>(emptyList())
         val autoDiag: StateFlow<List<String>> = _autoDiag
+        private val _autoActivity = MutableStateFlow<RpcActivity?>(null)
+        val autoActivity: StateFlow<RpcActivity?> = _autoActivity
 
         private val _detected = MutableStateFlow<String?>(null)
         val detected: StateFlow<String?> = _detected
@@ -183,6 +185,7 @@ class PresenceService : Service() {
         val isMedia = intent?.getBooleanExtra("media", false) ?: false
         val isRoblox = intent?.getBooleanExtra("roblox", false) ?: false
         _auto.value = isAuto
+        _autoActivity.value = null
         _media.value = isMedia
         _roblox.value = isRoblox
         autoJob?.cancel()
@@ -266,7 +269,8 @@ class PresenceService : Service() {
                 if (!prefs.deepPresence || !prefs.gameBridge || !usageAllowed) {
                     com.pedrowyu.rpm.data.GamePresenceBridge.store.clear()
                 }
-                if (pkg != lastApp || !prefs.deepPresence) {
+                val detailed = prefs.deepPresence && pkg != null && pkg !in prefs.basicOnlyApps
+                if (pkg != lastApp || !detailed) {
                     robloxJob?.cancel()
                     robloxResult.set(null)
                     nextRoblox = 0L
@@ -279,7 +283,7 @@ class PresenceService : Service() {
                 }
                 // Only read the selected foreground app. Opening RPM/Discord keeps
                 // the previous card, without inspecting either app's content.
-                if (prefs.deepPresence && naLista != null) {
+                if (detailed && naLista != null) {
                     if (pkg == "com.roblox.client") {
                         if (elapsed >= nextRoblox && robloxJob?.isActive != true) {
                             nextRoblox = elapsed + 15_000
@@ -305,7 +309,7 @@ class PresenceService : Service() {
                 // Network enrichment is optional, asynchronous and associated
                 // with the precise media identity. Never replace a newer track.
                 val hint = detail?.catalog
-                val wantCatalog = prefs.deepPresence && prefs.activityCatalogs && hint != null
+                val wantCatalog = detailed && prefs.activityCatalogs && hint != null
                 val wantedKey = if (wantCatalog) detail?.identity else null
                 if (wantedKey != catalogKey) {
                     catalogJob?.cancel()
@@ -359,6 +363,7 @@ class PresenceService : Service() {
                     _detected.value = current?.let { it.details ?: it.name } ?: app?.label
                     iconeJob?.cancel()
                     if (app == null) {
+                        _autoActivity.value = null
                         gw.setPresence(null)
                     } else {
                         val inicio = if (game != null) gameSince else appSince
@@ -379,6 +384,7 @@ class PresenceService : Service() {
                         val pronto = icones[assetKey]
                         val inicial = presenca(pronto)
                         ativa.set(inicial)
+                        _autoActivity.value = inicial
                         gw.setPresence(inicial)
                         if (token != null && (current == null || current.artwork != null) && !icones.containsKey(assetKey) &&
                             (falhasIcone[assetKey] ?: 0L) <= android.os.SystemClock.elapsedRealtime()) {
@@ -414,7 +420,10 @@ class PresenceService : Service() {
                                 _imageError.value = if (ref == null) "sem ícone para ${app.label}" else null
                                 if (ref != null && isActive) {
                                     val completa = presenca(ref)
-                                    if (ativa.compareAndSet(inicial, completa)) gw.setPresence(completa)
+                                    if (ativa.compareAndSet(inicial, completa)) {
+                                        _autoActivity.value = completa
+                                        gw.setPresence(completa)
+                                    }
                                 }
                             }
                         } else if (appId == null && pronto != null) {
@@ -791,6 +800,7 @@ class PresenceService : Service() {
         _running.value = false
         _online.value = false
         _auto.value = false
+        _autoActivity.value = null
         _media.value = false
         _detected.value = null
         _imageError.value = null

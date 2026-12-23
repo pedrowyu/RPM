@@ -74,6 +74,11 @@ class Prefs(context: Context) {
         get() = p.getBoolean("game_bridge", false)
         set(v) = p.edit().putBoolean("game_bridge", v).apply()
 
+    /** Explicit privacy rule: these apps never disclose media or game details. */
+    var basicOnlyApps: Set<String>
+        get() = p.getStringSet("basic_only_apps", emptySet())?.toSet() ?: emptySet()
+        set(v) = p.edit().putStringSet("basic_only_apps", v).apply()
+
     var selectedApps: Set<String>
         get() = p.getStringSet("auto_apps", emptySet())?.toSet() ?: emptySet()
         set(v) = p.edit().putStringSet("auto_apps", v).apply()
