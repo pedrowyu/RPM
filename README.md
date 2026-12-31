@@ -15,10 +15,10 @@ O reconhecimento de experiências Roblox requer uma conta já vinculada e depend
 
 ## Instalar
 
-Baixe a versão estável em [rpmgg.pages.dev](https://rpmgg.pages.dev). As atualizações são verificadas dentro do RPM. O modo sem login usa o aplicativo Discord instalado no Android. É necessário que o serviço esteja disponível na versão instalada.
+Baixe a versão estável em [Releases](https://github.com/pedrowyu/RPM/releases/latest) (arquivo `RPM.apk`). As atualizações são verificadas dentro do RPM. O modo sem login usa o aplicativo Discord instalado no Android. É necessário que o serviço esteja disponível na versão instalada.
 
 ## Desenvolvimento
 
-Kotlin + Jetpack Compose. O GitHub Actions executa testes unitários, compila o APK, verifica o certificado contra a versão estável e atualiza o APK e o manifesto de versão do site quando a versão muda. Os APKs de desenvolvimento não são lançamentos estáveis.
+Kotlin + Jetpack Compose. O GitHub Actions executa testes unitários, compila o APK, verifica o certificado contra a chave das versões estáveis e publica uma release com o `RPM.apk` quando a versão muda. Os APKs de desenvolvimento não são lançamentos estáveis.
 
 O RPM é um projeto independente, sem afiliação com o Discord. Nunca compartilhe credenciais ou tokens de conta.

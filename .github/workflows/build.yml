@@ -2,13 +2,9 @@ name: Gerar APK
 
 on:
   push:
-    # Mudança só no site não precisa gerar APK de novo.
-    paths-ignore:
-      - "site/**"
-      - "netlify.toml"
   workflow_dispatch:
 
-# Escrita para o passo que publica o APK novo na pasta do site.
+# Escrita para publicar cada versão nova como release no GitHub.
 permissions:
   contents: write
 
@@ -71,7 +67,8 @@ jobs:
           digest() {
             java -cp "$jar" "$RUNNER_TEMP/RpmCert.java" "$1"
           }
-          stable=$(digest site/RPM.apk)
+          # Certificado da chave fixa do RPM (o mesmo de todas as versões estáveis já lançadas).
+          stable=344ad56f3e04e4e45d83476100617b3cadebd1f35b7277fa1b4d571031fa3f2d
           actual=$(digest RPM.apk)
           [[ "$stable" =~ ^[a-f0-9]{64}$ ]] || { echo "::error::Certificado do APK estavel nao identificado"; exit 1; }
           if [ "$actual" != "$stable" ]; then
@@ -96,22 +93,22 @@ jobs:
           tag="rpm-4.0-preview-${GITHUB_SHA:0:12}"
           cp RPM.apk RPM-4.0-preview.apk
           gh release create "$tag" RPM-4.0-preview.apk --draft --prerelease --target "$GITHUB_SHA" --title "RPM 4.0 - Preview" --notes "APK de teste, nao publicar como estavel. Commit: $GITHUB_SHA" --repo "$GITHUB_REPOSITORY"
-      - name: Publicar o APK no site (só quando a versão muda)
+      - name: Publicar release no GitHub (só quando a versão muda)
         if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
         run: |
+          set -euo pipefail
           V=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
-          ATUAL=$(grep -oP '"versao":"\K[^"]+' site/versao.json 2>/dev/null || true)
-          if [ "$V" = "$ATUAL" ] && [ -f site/RPM.apk ]; then echo "Site já está na versão $V"; exit 0; fi
-          cp RPM.apk site/RPM.apk
-          C=$(grep -oP 'versionCode = \K[0-9]+' app/build.gradle.kts)
-          printf '{"versao":"%s","codigo":%s}\n' "$V" "$C" > site/versao.json
-          sed -i "s#<span class=\"num-versao\">[^<]*</span>#<span class=\"num-versao\">$V</span>#" site/index.html
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add site/RPM.apk site/versao.json site/index.html
-          git commit -m "Site: APK $V"
-          git push
-          echo "APK $V publicado no site"
+          if gh release view "v$V" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release v$V já existe"; exit 0
+          fi
+          NOTAS="docs/releases/$V.md"
+          [ -f "$NOTAS" ] || { printf 'RPM %s\n' "$V" > "$RUNNER_TEMP/notas.md"; NOTAS="$RUNNER_TEMP/notas.md"; }
+          gh release create "v$V" RPM.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "RPM $V" --notes-file "$NOTAS" --latest
+          echo "Release v$V publicada"
       # An optional Actions artifact must not block a verified official release.
       - uses: actions/upload-artifact@v4
         if: github.ref != 'refs/heads/feature/rpm-4.0-activity-engine'

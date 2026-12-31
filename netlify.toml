@@ -1,7 +1,0 @@
-# O site do RPM agora fica na Cloudflare (wrangler.jsonc). O Netlify só redireciona para lá,
-# e só publica de novo se a pasta netlify/ mudar (cada publicação custa créditos).
-[build]
-  base = "netlify"
-  publish = "."
-  command = "echo 'redirecionamento'"
-  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- ."
